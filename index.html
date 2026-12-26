@@ -162,6 +162,13 @@ video,canvas{display:block}
  .g2048 div{width:min(72px,19vw);height:min(72px,19vw)}
 }
 @media(max-height:640px){.dock{padding:8px}.clock{margin:0 0 10px}.clock b{font-size:44px}.pad button{width:56px;height:56px;font-size:24px}.callbtn{width:60px;height:60px;margin:8px auto}}
+#sheet{position:absolute;inset:0;z-index:60;background:#0006;display:flex;align-items:flex-end;padding:12px 12px 30px}
+#sheet .sh{width:100%;background:#fff;color:#111;border-radius:18px;overflow:hidden;text-align:center}
+#sheet p{margin:0;padding:16px;font-size:15px;color:#555}
+#sheet button{display:block;width:100%;min-height:52px;border-top:1px solid #0002;font-size:18px;color:#e0281e}
+#sheet .cx{color:#0a6ee0;font-weight:700}
+.msg{cursor:pointer}.msg .mx{float:inline-end;min-width:28px;min-height:24px;margin-inline-start:6px;color:inherit;opacity:.65;font-size:16px;line-height:1}
+.list .round{flex:none;display:grid;place-items:center;width:42px;height:42px;min-height:42px;padding:0;border:0;border-radius:50%;font-size:18px;text-align:center}
 </style>
 </head>
 <body>
@@ -288,7 +295,7 @@ A.phone=()=>{
  const draw=()=>{
   v.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===phoneTab));
   const pb=$('#pb');const top=WEB?'':noWeb();
-  if(phoneTab==='contacts')pb.innerHTML=top+(people.length?'<div class="list">'+people.map(c=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #0001">${avatar(c.n,c.num)}<span style="flex:1">${esc(c.n)}<small style="display:block;color:#8a8a8e;direction:ltr;text-align:end">${esc(c.num)}</small></span><button data-call="${esc(c.num)}" class="round" style="background:#34c759;color:#fff" aria-label="שיחה">📞</button><button data-vcall="${esc(c.num)}" class="round" style="background:#0a84ff;color:#fff" aria-label="וידאו">📹</button></div>`).join('')+'</div>':`<p class="empty">אין עדיין אנשי קשר.<br>לחץ על <b>+</b> כדי להוסיף חבר לפי המספר שלו.</p>`);
+  if(phoneTab==='contacts')pb.innerHTML=top+(people.length?'<div class="list">'+people.map(c=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #0001">${avatar(c.n,c.num)}<span style="flex:1">${esc(c.n)}<small style="display:block;color:#8a8a8e;direction:ltr;text-align:end">${esc(c.num)}</small></span><button data-call="${esc(c.num)}" class="round" style="background:#34c759;color:#fff" aria-label="שיחה">📞</button><button data-vcall="${esc(c.num)}" class="round" style="background:#0a84ff;color:#fff" aria-label="וידאו">📹</button><button data-delc="${esc(c.num)}" class="round" style="background:#e9e9ee;color:#ff3b30" aria-label="מחק איש קשר">🗑</button></div>`).join('')+'</div>':`<p class="empty">אין עדיין אנשי קשר.<br>לחץ על <b>+</b> כדי להוסיף חבר לפי המספר שלו.</p>`);
   if(phoneTab==='recents')pb.innerHTML=recents.length?'<div class="list">'+recents.map(r=>`<button data-call="${esc(r.num||'')}">${avatar(nameOf(r.num),r.num)}<span>${esc(nameOf(r.num))}<small>${r.video?'וידאו':'שיחה'} · ${esc(r.t)}</small></span></button>`).join('')+'</div>':'<p class="empty">אין שיחות אחרונות</p>';
   if(phoneTab==='pad'){let num='';pb.innerHTML=`<div class="num" id="num"></div><div class="pad">${[['1',''],['2','ABC'],['3','DEF'],['4','GHI'],['5','JKL'],['6','MNO'],['7','PQRS'],['8','TUV'],['9','WXYZ'],['*',''],['0','+'],['#','']].map(([d,l])=>`<button data-d="${d}">${d}<small>${l}</small></button>`).join('')}</div><button class="callbtn" id="dial" aria-label="חייג">${I.call}</button>`;
    const tones={'1':697,'2':770,'3':852,'4':941,'5':1000,'6':1100,'7':1209,'8':1336,'9':1477,'0':941,'*':600,'#':650};
@@ -296,7 +303,7 @@ A.phone=()=>{
    $('#dial').onclick=()=>{if(!num)return;if(!WEB)return open('friends');if(/^\d{6}$/.test(num))return realCall(num,false);toast('מספר של חבר הוא 6 ספרות')}}
  };
  v.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{phoneTab=b.dataset.t;draw()});
- v.addEventListener('click',e=>{const b=e.target.closest('[data-call],[data-vcall]');if(!b)return;const n=b.dataset.call||b.dataset.vcall;if(!n)return;if(!WEB)return open('friends');realCall(n,!!b.dataset.vcall)});
+ v.addEventListener('click',e=>{const x=e.target.closest('[data-delc]');if(x)return delContact(x.dataset.delc,draw);const b=e.target.closest('[data-call],[data-vcall]');if(!b)return;const n=b.dataset.call||b.dataset.vcall;if(!n)return;if(!WEB)return open('friends');realCall(n,!!b.dataset.vcall)});
  draw();
 };
 
@@ -344,6 +351,26 @@ const startVideo=c=>{
 /* MESSAGES (one-to-one and groups) */
 let groups=store.get('groups',{});const saveGroups=()=>store.set('groups',groups);
 const isG=k=>String(k).startsWith('g:');const gOf=k=>groups[String(k).slice(2)];
+/* deleting: a bottom sheet to confirm, and memory of what was deleted so a late resend does not bring it back */
+const sheet=(title,opts)=>{const old=$('#sheet');if(old)old.remove();const d=document.createElement('div');d.id='sheet';d.innerHTML=`<div class="sh" role="dialog" aria-modal="true"><p>${esc(title)}</p>${opts.map((o,i)=>`<button data-i="${i}">${esc(o[0])}</button>`).join('')}<button class="cx">ביטול</button></div>`;
+ d.onclick=e=>{const b=e.target.closest('button');if(!b&&e.target!==d)return;d.remove();if(b&&b.dataset.i)opts[+b.dataset.i][1]()};$('#app').append(d);d.querySelector('.cx').focus()};
+let dead=store.get('dead',[]),gone=store.get('gone',{}),outbox=store.get('outbox',[]);
+const isDead=(k,id)=>dead.includes(k+'|'+id);
+const bury=(k,ids)=>{dead=[...dead,...ids.map(i=>k+'|'+i)].slice(-2000);store.set('dead',dead)};
+const saveOut=()=>store.set('outbox',outbox);
+const queue=(to,m)=>{if(!WEB)return;outbox.push({to,m});outbox=outbox.slice(-300);saveOut();sendNet(to,m).catch(()=>{})};
+const wipeChat=k=>{bury(k,(chats[k]||[]).filter(x=>!x.me).map(x=>x.id));delete chats[k];saveChats()};
+const DELTXT='🚫 ההודעה נמחקה';
+const blank=x=>{x.t=DELTXT;x.del=1;x.st='';delete x.img;delete x.audio};
+const delMsg=(k,id)=>{const x=(chats[k]||[]).find(x=>x.id===id);if(!x)return;
+ const opts=[['מחק אצלי',()=>{if(!x.me)bury(k,[id]);chats[k]=(chats[k]||[]).filter(y=>y.id!==id);saveChats();threadRedraw();toast('ההודעה נמחקה')}]];
+ if(WEB&&x.me&&!x.del)opts.unshift(['מחק אצל כולם',()=>{blank(x);saveChats();threadRedraw();const g=isG(k)?gOf(k):null;(g?g.members.filter(n=>n!==myNum):[k]).forEach(n=>queue(n,{type:'del',id,gid:g?g.id:'',cid:Math.random().toString(36).slice(2,12)}));toast('ההודעה נמחקה')}]);
+ sheet('למחוק את ההודעה?',opts)};
+const clearChat=(k,after)=>sheet('למחוק את כל ההודעות בשיחה? הן יימחקו רק אצלך.',[['מחק את כל ההודעות',()=>{wipeChat(k);toast('ההודעות נמחקו');after()}]]);
+const delContact=(num,after)=>sheet('למחוק את '+nameOf(num)+'? גם ההודעות ביניכם יימחקו אצלך.',[['מחק איש קשר',()=>{wipeChat(num);people=people.filter(c=>c.num!==num);savePeople();toast('איש הקשר נמחק');after()}]]);
+const delGroup=g=>sheet('למחוק את הקבוצה "'+g.n+'"? תצא ממנה והיא תימחק אצלך. אצל השאר היא תישאר.',[['מחק קבוצה',()=>{
+ g.members.filter(n=>n!==myNum).forEach(n=>queue(n,{type:'gmsg',gid:g.id,gn:g.n,gm:g.members,leave:1,id:'lv'+Math.random().toString(36).slice(2,12),at:Date.now(),t:'🚪 '+(me||'חבר')+' יצא/ה מהקבוצה',name:me||''}));
+ wipeChat('g:'+g.id);delete groups[g.id];gone[g.id]=1;store.set('gone',gone);saveGroups();toast('הקבוצה נמחקה');A.msg()}]]);
 const lastOf=n=>{const t=chats[n]||[];return t[t.length-1]};
 const preview=l=>l?esc(l.audio?'🎤 הודעה קולית':l.img?'📷 תמונה':l.t||''):'התחל שיחה';
 const memberName=(g,n)=>n===myNum?'אני':pByNum(n)?nameOf(n):(g&&g.names&&g.names[n])||n;
@@ -362,25 +389,27 @@ const groupEditView=g=>{
  view(`<div class="bar"><button class="back" id="gb">‹ ביטול</button><h2>${g?'הוסף לקבוצה':'קבוצה חדשה'}</h2><span></span></div><div class="body"><form id="gf">${g?'':`<input id="gn" maxlength="30" placeholder="שם הקבוצה" value="משפחת שכטלור" autocomplete="off" style="width:100%;border:1px solid #ccc;border-radius:12px;padding:10px;margin:6px 0 12px">`}<p class="note">בחר חברים:</p>${pick.length?`<div class="list">${pick.map(c=>`<label style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #0001;min-height:56px;cursor:pointer"><input type="checkbox" value="${esc(c.num)}" style="width:22px;height:22px">${avatar(c.n,c.num)}<span style="flex:1">${esc(c.n)}</span></label>`).join('')}</div>`:'<p class="empty">אין אנשי קשר להוסיף. הוסף חברים קודם באפליקציית טלפון.</p>'}<button class="pill" style="width:100%;margin-top:14px">${g?'הוסף':'צור קבוצה'}</button></form></div>`);
  $('#gb').onclick=()=>g?groupInfoView(g):A.msg();
  $('#gf').onsubmit=e=>{e.preventDefault();const sel=[...document.querySelectorAll('#gf input[type=checkbox]:checked')].map(i=>i.value);if(!sel.length)return toast('בחר לפחות חבר אחד');
-  if(g){g.members=[...new Set([...g.members,...sel])];saveGroups();sendChat('g:'+g.id,{t:'➕ '+(me||'אני')+' הוסיף/ה את '+sel.map(n=>nameOf(n)).join(', ')});openThread('g:'+g.id);return}
+  if(g){g.members=[...new Set([...g.members,...sel])];g.left=(g.left||[]).filter(n=>!sel.includes(n));saveGroups();sendChat('g:'+g.id,{add:sel,t:'➕ '+(me||'אני')+' הוסיף/ה את '+sel.map(n=>nameOf(n)).join(', ')});openThread('g:'+g.id);return}
   const n=$('#gn').value.trim();if(!n)return toast('כתוב שם לקבוצה');if(sel.length>15)return toast('עד 15 חברים בקבוצה');
   const id=Math.random().toString(36).slice(2,12);groups[id]={id,n,members:[myNum,...sel],names:{}};saveGroups();
   sendChat('g:'+id,{t:'👋 '+(me||'אני')+' יצר/ה את הקבוצה "'+n+'"'});openThread('g:'+id)}};
 const groupInfoView=g=>{
- const v=view(`<div class="bar"><button class="back" id="gi">‹ צ׳אט</button><h2>${esc(g.n)}</h2><span></span></div><div class="body"><div style="text-align:center;margin:10px 0 16px"><span class="av" style="background:linear-gradient(135deg,#36d1dc,#5b86e5);width:80px;height:80px;font-size:40px;margin:auto">👥</span><h3 style="margin:8px 0 0">${esc(g.n)}</h3><p class="note">${g.members.length} משתתפים</p></div><div class="list">${g.members.map(n=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #0001">${avatar(memberName(g,n),n)}<span style="flex:1">${esc(memberName(g,n))}<small style="display:block;color:#8a8a8e;direction:ltr;text-align:end">${esc(n)}</small></span>${n!==myNum&&!pByNum(n)?`<button class="pill gray" data-addc="${esc(n)}" style="min-height:36px;padding:6px 12px">+ שמור</button>`:''}</div>`).join('')}</div><div class="btnrow" style="margin-top:16px"><button class="pill" id="gplus">➕ הוסף חברים</button><button class="pill gray" id="gleave" style="color:#ff3b30">צא מהקבוצה</button></div></div>`);
+ const v=view(`<div class="bar"><button class="back" id="gi">‹ צ׳אט</button><h2>${esc(g.n)}</h2><span></span></div><div class="body"><div style="text-align:center;margin:10px 0 16px"><span class="av" style="background:linear-gradient(135deg,#36d1dc,#5b86e5);width:80px;height:80px;font-size:40px;margin:auto">👥</span><h3 style="margin:8px 0 0">${esc(g.n)}</h3><p class="note">${g.members.length} משתתפים</p></div><div class="list">${g.members.map(n=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #0001">${avatar(memberName(g,n),n)}<span style="flex:1">${esc(memberName(g,n))}<small style="display:block;color:#8a8a8e;direction:ltr;text-align:end">${esc(n)}</small></span>${n!==myNum&&!pByNum(n)?`<button class="pill gray" data-addc="${esc(n)}" style="min-height:36px;padding:6px 12px">+ שמור</button>`:''}</div>`).join('')}</div><div class="btnrow" style="margin-top:16px"><button class="pill" id="gplus">➕ הוסף חברים</button><button class="pill gray" id="gleave" style="color:#ff3b30">🗑 מחק קבוצה</button></div></div>`);
  $('#gi').onclick=()=>openThread('g:'+g.id);$('#gplus').onclick=()=>groupEditView(g);
  v.querySelectorAll('[data-addc]').forEach(b=>b.onclick=()=>addContactView(()=>groupInfoView(g),b.dataset.addc));
- $('#gleave').onclick=()=>{sendChat('g:'+g.id,{t:'🚪 '+(me||'אני')+' יצא/ה מהקבוצה',leave:1});setTimeout(()=>{delete groups[g.id];delete chats['g:'+g.id];saveGroups();saveChats();toast('יצאת מהקבוצה');A.msg()},1500)}};
+ $('#gleave').onclick=()=>delGroup(g)};
 const bubble=(m,who,g)=>{let st='';if(m.me&&m.st){if(g){const n=g.members.length-1,a=(m.acks||[]).length;st=a>=n?'✓✓ נמסר לכולם':a?`✓ נמסר ל-${a} מתוך ${n}`:'⏳ ממתין'}else st=m.st==='ok'?'✓✓ נמסר':'⏳ ממתין שהחבר יתחבר'}
- return`<div class="msg ${m.me?'me':''}">${who?`<span class="who">${esc(who)}</span>`:''}${m.img?`<img src="${esc(m.img)}" alt="תמונה">`:m.audio?`<audio controls preload="metadata" src="${esc(m.audio)}" style="max-width:220px;height:40px"></audio>`:esc(m.t||'')}${st?`<small style="display:block;font-size:10px;opacity:.75;text-align:end">${st}</small>`:''}</div>`};
+ return`<div class="msg ${m.me?'me':''}" data-mid="${esc(m.id||'')}"${m.del?' style="opacity:.6"':''}><button class="mx" aria-label="מחק הודעה">⋯</button>${who?`<span class="who">${esc(who)}</span>`:''}${m.img?`<img src="${esc(m.img)}" alt="תמונה">`:m.audio?`<audio controls preload="metadata" src="${esc(m.audio)}" style="max-width:220px;height:40px"></audio>`:esc(m.t||'')}${st?`<small style="display:block;font-size:10px;opacity:.75;text-align:end">${st}</small>`:''}</div>`};
 let openNum=null;
 const openThread=num=>{
  const g=isG(num)?gOf(num):null;if(isG(num)&&!g)return A.msg();
  cur='thread';openNum=num;
- const v=view(`<div class="bar"><button class="back" data-open="msg">‹ הודעות</button>${g?`<button id="gtitle" style="text-align:center;min-height:44px"><b style="font-size:18px">${esc(g.n)}</b><small style="display:block;color:#8a8a8e;font-size:12px">${g.members.length} משתתפים · פרטים</small></button>`:`<h2>${esc(nameOf(num))}</h2>`}<span>${g?'':'<button class="back" id="tc" aria-label="שיחה">📞</button><button class="back" id="tv" aria-label="וידאו">📹</button>'}</span></div><div class="body" id="tb" style="padding:0"><div class="bubble-wrap" id="bw"></div></div><form class="compose" id="cf"><button type="button" class="send" id="mic" style="background:#ff3b30" aria-label="הקלט הודעה קולית">🎤</button><button type="button" class="send" id="ph" style="background:#e9e9ee;color:#000" aria-label="שלח תמונה">📷</button><input id="ti" placeholder="${g?'הודעה לקבוצה':'הודעה'}" autocomplete="off" maxlength="1000"><button class="send" aria-label="שלח">↑</button></form>`);
+ const v=view(`<div class="bar"><button class="back" data-open="msg">‹ הודעות</button>${g?`<button id="gtitle" style="text-align:center;min-height:44px"><b style="font-size:18px">${esc(g.n)}</b><small style="display:block;color:#8a8a8e;font-size:12px">${g.members.length} משתתפים · פרטים</small></button>`:`<h2>${esc(nameOf(num))}</h2>`}<span>${g?'':'<button class="back" id="tc" aria-label="שיחה">📞</button><button class="back" id="tv" aria-label="וידאו">📹</button>'}<button class="back" id="tdel" aria-label="מחיקה">🗑</button></span></div><div class="body" id="tb" style="padding:0"><div class="bubble-wrap" id="bw"></div></div><form class="compose" id="cf"><button type="button" class="send" id="mic" style="background:#ff3b30" aria-label="הקלט הודעה קולית">🎤</button><button type="button" class="send" id="ph" style="background:#e9e9ee;color:#000" aria-label="שלח תמונה">📷</button><input id="ti" placeholder="${g?'הודעה לקבוצה':'הודעה'}" autocomplete="off" maxlength="1000"><button class="send" aria-label="שלח">↑</button></form>`);
  cleanup.push(()=>{openNum=null;stopRec(true)});
- const draw=()=>{const t=chats[num]||[];$('#bw').innerHTML=t.length?t.map(m=>bubble(m,g&&!m.me?memberName(g,m.from):'',g)).join(''):'<p class="empty">אין הודעות עדיין. כתוב משהו או הקלט הודעה קולית 🎤</p>';const b=$('#tb');b.scrollTop=b.scrollHeight};
+ const draw=()=>{if(!$('#bw'))return;const t=chats[num]||[];$('#bw').innerHTML=t.length?t.map(m=>bubble(m,g&&!m.me?memberName(g,m.from):'',g)).join(''):'<p class="empty">אין הודעות עדיין. כתוב משהו או הקלט הודעה קולית 🎤</p>';const b=$('#tb');b.scrollTop=b.scrollHeight};
  threadRedraw=draw;draw();
+ $('#bw').onclick=e=>{if(e.target.closest('audio'))return;const b=e.target.closest('[data-mid]');if(b&&b.dataset.mid)delMsg(num,b.dataset.mid)};
+ $('#tdel').onclick=()=>sheet(g?g.n:nameOf(num),[['מחק את כל ההודעות',()=>clearChat(num,draw)],g?['מחק קבוצה',()=>delGroup(g)]:['מחק איש קשר',()=>delContact(num,A.msg)]]);
  if(g)$('#gtitle').onclick=()=>groupInfoView(g);
  else{$('#tc').onclick=()=>WEB?realCall(num,false):open('friends');$('#tv').onclick=()=>WEB?realCall(num,true):open('friends')}
  $('#cf').onsubmit=e=>{e.preventDefault();const i=$('#ti');const t=i.value.trim();if(!t)return;i.value='';sendChat(num,{t});beep(700,.06)};
@@ -794,6 +823,10 @@ const unlockAudio=()=>{try{remoteAudio.muted=false;const p=remoteAudio.play();p&
 const playRemote=()=>{if(!rc||!rc.rs)return;if(remoteAudio.srcObject!==rc.rs)remoteAudio.srcObject=rc.rs;remoteAudio.muted=false;remoteAudio.volume=1;const p=remoteAudio.play();if(p)p.then(()=>{const b=$('#hear');if(b)b.hidden=true}).catch(()=>{const b=$('#hear');if(b)b.hidden=false})};
 const knowSender=(num,name)=>{if(!pByNum(num)){people.push({n:(typeof name==='string'&&name.trim()?name.trim().slice(0,20):'חבר '+num.slice(-3)),num});savePeople()}};
 const onData=(num,m)=>{if(!m||typeof m!=='object')return;
+ if(['ack','gack','cack'].includes(m.type)&&outbox.length){const n=outbox.length;outbox=outbox.filter(o=>!(o.to===num&&(o.m.cid||o.m.id)===m.id));if(outbox.length!==n)saveOut()}
+ if(m.type==='cack')return;
+ if(m.type==='del'){if(typeof m.id!=='string')return;const k=m.gid?'g:'+String(m.gid):num,id=m.id.slice(0,20);const x=(chats[k]||[]).find(x=>x.id===id&&!x.me&&(!m.gid||x.from===num));if(x){blank(x);saveChats();if(openNum===k)threadRedraw()}else if(!(chats[k]||[]).some(x=>x.id===id))bury(k,[id]);sendCtl(num,{type:'cack',id:String(m.cid||'')});return}
+ if(m.type==='msg'&&isDead(num,m.id)){sendCtl(num,{type:'ack',id:m.id});return}
  if(m.type==='msg'){knowSender(num,m.name);const t=chats[num]=chats[num]||[];if(typeof m.id==='string'&&!t.some(x=>x.id===m.id)){const x={id:m.id.slice(0,20),at:+m.at||Date.now()};if(typeof m.t==='string')x.t=m.t.slice(0,1000);if(typeof m.img==='string'&&m.img.startsWith('data:image/'))x.img=m.img;if(typeof m.audio==='string'&&m.audio.startsWith('data:audio/'))x.audio=m.audio;t.push(x);chats[num]=t.slice(-150);saveChats();
    if(cur==='thread'&&openNum===num){threadRedraw();beep(1000,.08)}else{unread++;setBadge();const c={n:nameOf(num),c:colorOf(num)};notify(c,x.audio?'🎤 הודעה קולית':x.img?'📷 תמונה':x.t);$('#notif').onclick=()=>{$('#notif').classList.remove('show');openThread(num)}}}
   sendCtl(num,{type:'ack',id:m.id});return}
@@ -810,16 +843,19 @@ const onData=(num,m)=>{if(!m||typeof m!=='object')return;
  if(m.type==='decline')endReal(true,nameOf(num)+' לא יכול/ה לענות');
  if(m.type==='emo'&&typeof m.e==='string')floatEmo(m.e.slice(0,4))};
 const onGroupMsg=(num,m)=>{const gid=String(m.gid||'');if(!/^[a-z0-9]{4,20}$/.test(gid)||typeof m.id!=='string')return;const gm=Array.isArray(m.gm)?m.gm.filter(x=>typeof x==='string'&&/^\d{6}$/.test(x)).slice(0,16):[];if(!gm.includes(num)||!gm.includes(myNum))return;
- let g=groups[gid];const gn=typeof m.gn==='string'?m.gn.slice(0,30):'קבוצה';if(!g){g=groups[gid]={id:gid,n:gn,members:gm,names:{}}}else{g.members=[...new Set([...g.members,...gm])];if(m.leave)g.members=g.members.filter(x=>x!==num)}
+ const add=Array.isArray(m.add)?m.add.filter(x=>gm.includes(x)):[];
+ if(isDead('g:'+gid,m.id)||(gone[gid]&&!add.includes(myNum))||(!groups[gid]&&m.leave)){sendCtl(num,{type:'gack',gid,id:m.id});return}
+ if(gone[gid]){delete gone[gid];store.set('gone',gone)}
+ let g=groups[gid];const gn=typeof m.gn==='string'?m.gn.slice(0,30):'קבוצה';if(!g){g=groups[gid]={id:gid,n:gn,members:gm,names:{}}}else{g.left=(g.left||[]).filter(x=>!add.includes(x)&&x!==num);if(m.leave)g.left.push(num);g.members=[...new Set([...g.members,...gm])].filter(x=>!g.left.includes(x))}
  if(typeof m.name==='string'&&m.name.trim())g.names[num]=m.name.trim().slice(0,20);saveGroups();
  const k='g:'+gid,t=chats[k]=chats[k]||[];if(!t.some(x=>x.id===m.id)){const x={id:m.id.slice(0,20),at:+m.at||Date.now(),from:num};if(typeof m.t==='string')x.t=m.t.slice(0,1000);if(typeof m.img==='string'&&m.img.startsWith('data:image/'))x.img=m.img;if(typeof m.audio==='string'&&m.audio.startsWith('data:audio/'))x.audio=m.audio;t.push(x);chats[k]=t.slice(-200);saveChats();
   if(cur==='thread'&&openNum===k){threadRedraw();beep(1000,.08)}else{unread++;setBadge();notify({n:g.n+' · '+memberName(g,num),c:'#5b86e5'},x.audio?'🎤 הודעה קולית':x.img?'📷 תמונה':x.t);$('#notif').onclick=()=>{$('#notif').classList.remove('show');openThread(k)}}}
  sendCtl(num,{type:'gack',gid,id:m.id})};
 const sendChat=(num,m)=>{m.id=Math.random().toString(36).slice(2,12);m.at=Date.now();m.me=1;m.st=WEB?'wait':'';if(isG(num))m.acks=[];const t=chats[num]=chats[num]||[];t.push(m);chats[num]=t.slice(-150);saveChats();threadRedraw();if(WEB)flush(num);else toast('נשמר בטלפון. לחברים שולחים דרך אפליקציית חברים')};
 const flush=num=>{const pend=(chats[num]||[]).filter(x=>x.me&&x.st==='wait');if(!pend.length||!mqReady)return;
- if(isG(num)){const g=gOf(num);if(!g)return;pend.forEach(x=>g.members.filter(n=>n!==myNum&&!(x.acks||[]).includes(n)).forEach(n=>sendNet(n,{type:'gmsg',gid:g.id,gn:g.n,gm:g.members,leave:x.leave?1:0,id:x.id,at:x.at,t:x.t,img:x.img,audio:x.audio,name:me||''}).catch(()=>{})));return}
+ if(isG(num)){const g=gOf(num);if(!g)return;pend.forEach(x=>g.members.filter(n=>n!==myNum&&!(x.acks||[]).includes(n)).forEach(n=>sendNet(n,{type:'gmsg',gid:g.id,gn:g.n,gm:g.members,add:x.add,id:x.id,at:x.at,t:x.t,img:x.img,audio:x.audio,name:me||''}).catch(()=>{})));return}
 pend.forEach(x=>sendNet(num,{type:'msg',id:x.id,at:x.at,t:x.t,img:x.img,audio:x.audio,name:me||''}).catch(()=>{}))};
-const flushAll=()=>Object.keys(chats).forEach(flush);
+const flushAll=()=>{Object.keys(chats).forEach(flush);if(mqReady)outbox.forEach(o=>sendNet(o.to,o.m).catch(()=>{}))};
 const media=async video=>{try{return await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:video?{facingMode:'user',width:{ideal:640}}:false})}catch(e){if(video){try{const a=await navigator.mediaDevices.getUserMedia({audio:true});toast('אין מצלמה, ממשיך בקול');return a}catch{}}toast('צריך לאשר מיקרופון ומצלמה בדפדפן');return null}};
 const realCall=async(num,video)=>{unlockAudio();if(!peer||!peerReady){toast('עדיין מתחבר לרשת, נסה שוב עוד רגע');return}if(num===myNum)return toast('זה המספר שלך 🙂');
  const st=await media(video);if(!st)return;
@@ -906,6 +942,7 @@ if(WEB){
   $('#ns').onclick=async()=>{try{await navigator.share({title:'אייפון בדפדפן',text:'תתקשר אליי! המספר שלי '+myNum,url})}catch{}}};
  const q=new URLSearchParams(location.search).get('call');
  if(q&&/^\d{6}$/.test(q)&&q!==myNum&&!pByNum(q)){people.push({n:'החבר שהזמין אותי',num:q});savePeople();setTimeout(()=>{notify({n:'נוסף איש קשר!',c:'#34c759'},'גע כאן כדי לשנות את השם שלו או להתקשר');$('#notif').onclick=()=>{$('#notif').classList.remove('show');addContactView(A.phone,q)}},1200)}
+ if(q)try{history.replaceState(null,'',location.pathname)}catch{}
  setTimeout(()=>{if(!me&&!cur)open('friends')},1500);
 }else{
  A.share=()=>{let url=location.href;try{if(window.top!==window&&document.referrer)url=document.referrer}catch{}
