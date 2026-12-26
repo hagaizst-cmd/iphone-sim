@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a0a12">
+<title>סימולטור אייפון</title>
+<meta name="claude:search" content="משחק סימולטור אייפון בעברית: מסך בית עם אפליקציות של טלפון, הודעות, שיחת וידאו, מצלמה, תמונות ומשחקים. אפשר להתקשר לאנשי קשר מדומים, לצלם, לשחק נחש, איקס עיגול ו-2048, ולצ'וטט בזמן אמת עם חברים שפתחו את אותו קישור. דומה לטלפון צעצוע או סימולטור סמארטפון.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ff8a3d,#1b1033);--ink:light-dark(#1a1020,#f5f0ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overscroll-behavior:none}
+button,a,canvas,.g2048{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.body,.gamebox{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+body{margin:0;background:radial-gradient(circle at 20% 15%,light-dark(#ffd166,#4b2a8a) 0,transparent 45%),radial-gradient(circle at 85% 80%,light-dark(#ef476f,#0f5e6b) 0,transparent 50%),var(--bg);color:var(--ink);font:16px/1.4 Rubik,system-ui,sans-serif;overflow:hidden;display:grid;place-items:center}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #0a84ff;outline-offset:2px}
+input{font:inherit;font-size:16px}
+.phone{position:relative;width:min(390px,100vw);height:min(844px,100dvh);background:#0b0b0f;border-radius:56px;padding:12px;box-shadow:0 0 0 2px #6b3a2a,0 0 0 6px #c76a3e,0 0 0 9px #8a3f22,0 30px 80px #0008}
+.screen{position:relative;width:100%;height:100%;border-radius:46px;overflow:hidden;background:#000;color:#fff}
+.island{position:absolute;top:22px;left:50%;translate:-50% 0;width:120px;height:34px;background:#000;border-radius:20px;z-index:50;transition:width .3s,height .3s}
+.island.big{width:220px;height:44px}
+.status{position:absolute;top:0;inset-inline:0;height:54px;display:flex;justify-content:space-between;align-items:center;padding:8px 34px 0;font-weight:600;font-size:15px;z-index:40;direction:ltr;pointer-events:none}
+.status.dark{color:#000}
+.wall{position:absolute;inset:0;background:radial-gradient(120% 70% at 110% 15%,#ff8a3d 0,#e2471f 22%,transparent 50%),radial-gradient(110% 80% at -20% 95%,#7a1230 0,#4a0a26 30%,transparent 60%),radial-gradient(90% 60% at 50% 55%,#c2361f 0,transparent 70%),linear-gradient(170deg,#1a0a12,#3b0d1c 45%,#12060c)}
+.wall::before{content:"";position:absolute;inset:-20%;background:repeating-radial-gradient(ellipse 140% 60% at 80% 20%,transparent 0 38px,#ffb07020 40px 42px,transparent 44px 70px);opacity:.7;animation:drift 18s ease-in-out infinite alternate}
+.wall::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0004,transparent 25%,transparent 70%,#0006)}
+@keyframes drift{to{transform:translate(-4%,3%) rotate(3deg)}}
+@media(prefers-reduced-motion:reduce){.wall::before{animation:none}}
+.home{position:absolute;inset:0;padding:70px 20px 0;display:flex;flex-direction:column}
+.clock{text-align:center;margin:6px 0 18px;text-shadow:0 2px 12px #0004}
+.clock b{display:block;font-size:64px;line-height:1;font-weight:500}
+.clock span{font-size:16px;opacity:.9}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 10px;position:relative}
+.app{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;text-shadow:0 1px 4px #0006}
+.ico{width:62px;height:62px;border-radius:15px;display:grid;place-items:center;box-shadow:0 4px 12px #0003;transition:transform .15s}
+.app:active .ico{transform:scale(.88)}
+.ico svg{width:34px;height:34px}
+.dock{position:absolute;bottom:22px;inset-inline:14px;padding:14px 10px;border-radius:32px;background:#ffffff38;backdrop-filter:blur(20px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.dock .app>span:last-child{display:none}
+.badge{position:absolute;margin:-6px -44px 0 0;background:#ff3b30;border-radius:12px;min-width:22px;height:22px;font-size:13px;display:grid;place-items:center;padding:0 6px;text-shadow:none}
+.badge[hidden]{display:none}
+.view{position:absolute;inset:0;background:#fff;color:#000;display:flex;flex-direction:column;padding-top:54px;animation:pop .28s cubic-bezier(.2,.9,.3,1.2);z-index:10}
+.view.black{background:#000;color:#fff}
+@keyframes pop{from{transform:scale(.6);opacity:0;border-radius:40px}}
+@media(prefers-reduced-motion:reduce){.view{animation:none}*{transition:none!important}}
+.bar{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;min-height:48px}
+.bar h2{margin:0;font-size:20px}
+.back{color:#0a84ff;font-size:17px;min-height:44px;padding:0 6px}
+.homebar{position:absolute;bottom:8px;left:50%;translate:-50% 0;width:140px;height:5px;border-radius:3px;background:#fff;z-index:60;cursor:pointer}
+.homebar.dark{background:#000}
+.homehit{position:absolute;bottom:0;left:50%;translate:-50% 0;width:200px;height:28px;z-index:61}
+.body{flex:1;overflow-y:auto;padding:0 14px 40px}
+.list button{display:flex;width:100%;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid #0001;text-align:start;min-height:60px}
+.av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;flex:none;font-size:18px}
+.list small{display:block;color:#8a8a8e;font-size:13px}
+.tabs{display:flex;gap:6px;padding:0 14px 8px}
+.tabs button{flex:1;padding:8px;border-radius:10px;background:#f0f0f4;min-height:40px}
+.tabs button.on{background:#0a84ff;color:#fff}
+.pad{display:grid;grid-template-columns:repeat(3,76px);gap:16px 24px;justify-content:center;direction:ltr}
+.pad button{width:76px;height:76px;border-radius:50%;background:#e9e9ee;font-size:30px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.pad button small{font-size:10px;letter-spacing:2px;color:#555}
+.num{text-align:center;font-size:34px;min-height:52px;direction:ltr;margin:20px 0 10px}
+.callbtn{width:76px;height:76px;border-radius:50%;background:#34c759;display:grid;place-items:center;margin:18px auto}
+.callbtn svg{width:34px;fill:#fff}
+.call{background:linear-gradient(#3a3d52,#14151f);color:#fff;align-items:center;text-align:center}
+.call .av{width:110px;height:110px;font-size:46px;margin:50px auto 14px}
+.call h3{margin:0;font-size:30px;font-weight:500}
+.ctrl{display:grid;grid-template-columns:repeat(3,72px);gap:22px 28px;margin:auto 0 30px}
+.ctrl button{width:72px;height:72px;border-radius:50%;background:#ffffff2a;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.ctrl button.on{background:#fff;color:#000}
+.ctrl svg{width:26px;height:26px;fill:currentColor}
+.end{width:72px;height:72px;border-radius:50%;background:#ff3b30;display:grid;place-items:center;margin-bottom:46px}
+.end svg{width:32px;fill:#fff;rotate:135deg}
+.bubble-wrap{display:flex;flex-direction:column;gap:6px;padding:10px 12px}
+.msg{max-width:78%;padding:8px 12px;border-radius:18px;background:#e9e9eb;align-self:flex-end;word-wrap:break-word;white-space:pre-wrap}
+.msg.me{background:#0a84ff;color:#fff;align-self:flex-start}
+.msg .who{display:block;font-size:11px;opacity:.7}
+.msg img{max-width:100%;border-radius:12px;display:block}
+.compose{display:flex;gap:8px;padding:8px 10px 30px;border-top:1px solid #0001;background:#f7f7f9}
+.compose input{flex:1;border:1px solid #ccc;border-radius:20px;padding:8px 14px;min-height:40px}
+.send{width:40px;height:40px;border-radius:50%;background:#0a84ff;color:#fff;font-weight:700;flex:none}
+.typing{align-self:flex-end;color:#8a8a8e;font-size:13px;padding:0 6px}
+video,canvas{display:block}
+.cam{flex:1;position:relative;background:#111;overflow:hidden}
+.cam video,.cam .fake{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam video.mirror{transform:scaleX(-1)}
+.fake{display:grid;place-items:center;text-align:center;padding:20px;color:#ccc;background:radial-gradient(circle,#333,#000)}
+.camui{display:flex;align-items:center;justify-content:space-around;padding:16px 10px 40px;background:#000}
+.shutter{width:76px;height:76px;border-radius:50%;border:4px solid #fff;background:#fff;box-shadow:inset 0 0 0 4px #000}
+.thumb{width:48px;height:48px;border-radius:8px;background:#333 center/cover;border:2px solid #fff}
+.round{width:48px;height:48px;border-radius:50%;background:#ffffff22;display:grid;place-items:center;font-size:14px}
+.filters{display:flex;gap:8px;overflow-x:auto;padding:8px 10px;background:#000}
+.filters button{flex:none;padding:6px 12px;border-radius:14px;background:#ffffff22;font-size:13px;color:#fff;min-height:34px}
+.filters button.on{background:#ffd60a;color:#000}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+.photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+.photos img{width:100%;aspect-ratio:1;object-fit:cover;display:block;cursor:pointer}
+.empty{text-align:center;color:#8a8a8e;padding:40px 20px}
+.big-photo{position:absolute;inset:0;background:#000;display:flex;flex-direction:column;z-index:20;padding-top:54px}
+.big-photo img{flex:1;object-fit:contain;width:100%;min-height:0}
+.ft{display:flex;justify-content:space-around;padding:14px 0 36px}
+.ft button{color:#0a84ff;min-height:44px;padding:0 12px}
+.vc{flex:1;position:relative;overflow:hidden;background:#222}
+.vc .them{position:absolute;inset:0;display:grid;place-items:center}
+.pip{position:absolute;top:16px;inset-inline-start:16px;width:110px;height:160px;border-radius:16px;overflow:hidden;background:#444;border:2px solid #fff4;z-index:2}
+.pip video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.vcui{position:absolute;bottom:40px;inset-inline:0;display:flex;justify-content:center;gap:20px;z-index:3}
+.vcui button{width:60px;height:60px;border-radius:50%;background:#ffffff33;backdrop-filter:blur(10px);display:grid;place-items:center;color:#fff;font-size:13px}
+.vcui button.red{background:#ff3b30}
+.vcui svg{width:26px;fill:#fff}
+.face{width:220px;height:220px}
+.gamebox{flex:1;display:flex;flex-direction:column;align-items:center;padding:8px 14px 40px;gap:10px;overflow-y:auto;min-height:0}
+.score{display:flex;gap:16px;font-weight:700;flex-wrap:wrap;justify-content:center}
+.gamecv{background:#16213e;border-radius:16px;touch-action:none;max-width:100%;max-height:52dvh;width:auto;height:auto;flex:none}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.pill{padding:10px 18px;border-radius:22px;background:#0a84ff;color:#fff;font-weight:500;min-height:44px}
+.pill.gray{background:#e9e9ee;color:#000}
+.ttt{display:grid;grid-template-columns:repeat(3,90px);gap:6px;direction:ltr}
+.ttt button{width:90px;height:90px;border-radius:14px;background:#f0f0f4;font-size:48px;font-weight:700}
+.g2048{display:grid;grid-template-columns:repeat(4,72px);gap:8px;background:#bbada0;padding:8px;border-radius:12px;direction:ltr;touch-action:none}
+.g2048 div{width:72px;height:72px;border-radius:8px;display:grid;place-items:center;font-weight:700;font-size:26px;background:#cdc1b4;color:#776e65}
+.dpad{display:grid;grid-template-columns:repeat(3,56px);gap:6px;direction:ltr}
+.dpad button{width:56px;height:56px;border-radius:14px;background:#e9e9ee;font-size:22px}
+.games button.game{display:flex;align-items:center;gap:14px;width:100%;padding:14px;border-radius:18px;margin-bottom:10px;color:#fff;text-align:start;min-height:76px;font-size:18px;font-weight:500}
+.games small{display:block;font-weight:400;font-size:13px;opacity:.85}
+.share{padding:10px 18px 40px;text-align:center}
+.share .url{background:#f0f0f4;border-radius:12px;padding:12px;direction:ltr;word-break:break-all;font-size:14px;margin:12px 0}
+.toast{position:absolute;top:60px;left:50%;translate:-50% 0;background:#1c1c1ee8;color:#fff;padding:10px 16px;border-radius:20px;z-index:70;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+.notif{position:absolute;top:10px;inset-inline:10px;background:#f2f2f7f0;color:#000;border-radius:22px;padding:12px 14px;z-index:80;display:flex;gap:10px;align-items:center;translate:0 -140%;transition:translate .35s;cursor:pointer;backdrop-filter:blur(20px)}
+.notif.show{translate:0 0}
+.notif small{display:block;color:#555;font-size:13px}
+.namebox{display:flex;gap:8px;margin:10px 0}
+.namebox input{flex:1;border:1px solid #ccc;border-radius:12px;padding:8px 12px;min-height:44px}
+.live{display:inline-block;width:9px;height:9px;border-radius:50%;background:#34c759;margin-inline-end:6px}
+.note{font-size:13px;color:#8a8a8e}
+@media(max-width:500px),(max-height:760px),(pointer:coarse) and (max-width:900px){
+ body{display:block}
+ .phone{border-radius:0;padding:0;box-shadow:none;width:100vw;height:100dvh}
+ .screen{border-radius:0!important}
+ .island,.status{display:none}
+ .home{padding-top:max(20px,env(safe-area-inset-top))}
+ .view{padding-top:max(8px,env(safe-area-inset-top))}
+ .clock b{font-size:clamp(44px,15vw,64px)}
+ .grid{gap:14px 6px}
+ .ico{width:clamp(50px,15vw,62px);height:clamp(50px,15vw,62px)}
+ .dock{bottom:max(18px,env(safe-area-inset-bottom))}
+ .compose{padding-bottom:max(14px,env(safe-area-inset-bottom))}
+ .homebar{bottom:max(6px,env(safe-area-inset-bottom))}
+ .pad{grid-template-columns:repeat(3,clamp(60px,19vw,76px));gap:12px 20px}
+ .pad button{width:clamp(60px,19vw,76px);height:clamp(60px,19vw,76px)}
+ .num{margin:8px 0 6px}
+ .call .av{width:90px;height:90px;margin-top:30px}
+ .ctrl{grid-template-columns:repeat(3,64px);gap:16px 24px}
+ .ctrl button{width:64px;height:64px}
+ .ttt{grid-template-columns:repeat(3,min(90px,26vw))}
+ .ttt button{width:min(90px,26vw);height:min(90px,26vw)}
+ .g2048{grid-template-columns:repeat(4,min(72px,19vw));gap:6px}
+ .g2048 div{width:min(72px,19vw);height:min(72px,19vw)}
+}
+@media(max-height:640px){.dock{padding:8px}.clock{margin:0 0 10px}.clock b{font-size:44px}.pad button{width:56px;height:56px;font-size:24px}.callbtn{width:60px;height:60px;margin:8px auto}}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="screen" id="screen">
+    <div class="wall"></div>
+    <div class="island" id="island"></div>
+    <div class="status" id="status"><span id="stime">9:41</span><span>●●●● 5G ▮▮▮</span></div>
+    <div class="home" id="home">
+      <div class="clock"><b id="bigclock">9:41</b><span id="date"></span></div>
+      <div class="grid" id="grid"></div>
+    </div>
+    <div class="dock" id="dock"></div>
+    <div id="app"></div>
+    <div class="notif" id="notif"></div>
+    <div class="toast" id="toast"></div>
+    <div class="homebar" id="homebar"></div>
+    <button class="homehit" id="homehit" aria-label="חזרה למסך הבית"></button>
+  </div>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('ip_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('ip_'+k,JSON.stringify(v))}catch{}}};
+
+const I={
+ phone:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>',
+ msg:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M12 3C6.5 3 2 6.6 2 11c0 2.4 1.3 4.6 3.4 6L4.5 21l4.3-2.4c1 .3 2.1.4 3.2.4 5.5 0 10-3.6 10-8s-4.5-8-10-8z"/></svg>',
+ video:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M3 6h12a2 2 0 0 1 2 2v1.5l4-3v11l-4-3V16a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg>',
+ cam:'<svg viewBox="0 0 24 24"><path fill="#333" d="M9 4h6l1.5 2H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3.5zm3 4a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></svg>',
+ photos:'<svg viewBox="0 0 24 24"><g opacity=".9"><ellipse cx="12" cy="6" rx="3" ry="5" fill="#ff9500"/><ellipse cx="12" cy="18" rx="3" ry="5" fill="#5856d6"/><ellipse cx="6" cy="12" rx="5" ry="3" fill="#34c759"/><ellipse cx="18" cy="12" rx="5" ry="3" fill="#ff2d55"/><ellipse cx="7.8" cy="7.8" rx="3" ry="5" transform="rotate(-45 7.8 7.8)" fill="#ffcc00"/><ellipse cx="16.2" cy="16.2" rx="3" ry="5" transform="rotate(-45 16.2 16.2)" fill="#007aff"/><ellipse cx="16.2" cy="7.8" rx="3" ry="5" transform="rotate(45 16.2 7.8)" fill="#ff3b30"/><ellipse cx="7.8" cy="16.2" rx="3" ry="5" transform="rotate(45 7.8 16.2)" fill="#5ac8fa"/></g></svg>',
+ games:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M7 7h10a5 5 0 0 1 4.9 6l-.8 4a2.5 2.5 0 0 1-4.3 1.2L14.5 16h-5l-2.3 2.2A2.5 2.5 0 0 1 2.9 17l-.8-4A5 5 0 0 1 7 7zm0 3v1.5H5.5v1.5H7v1.5h1.5V13H10v-1.5H8.5V10zm9.5.2a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></svg>',
+ friends:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm7 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 13c-4 0-7 2-7 4.5V20h14v-2.5C16 15 13 13 9 13zm7 0c-.6 0-1.2 0-1.7.2 1.6 1 2.7 2.5 2.7 4.3V20h5v-2.5c0-2.5-2.7-4.5-6-4.5z"/></svg>',
+ share:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M12 2l5 5h-3.5v8h-3V7H7zm-7 10h3v7h8v-7h3v10H5z"/></svg>',
+ clock:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#fff"/><path d="M12 6v6l4 2" stroke="#000" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+ calc:'<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3" fill="#fff"/><rect x="7" y="6" width="10" height="4" rx="1" fill="#ff9500"/><g fill="#333"><circle cx="8.5" cy="14" r="1.2"/><circle cx="12" cy="14" r="1.2"/><circle cx="15.5" cy="14" r="1.2"/><circle cx="8.5" cy="17.5" r="1.2"/><circle cx="12" cy="17.5" r="1.2"/><circle cx="15.5" cy="17.5" r="1.2"/></g></svg>',
+ call:'<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>',
+ mute:'<svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg>',
+ spk:'<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2a7 7 0 0 1 0 13.6v2a9 9 0 0 0 0-17.6z"/></svg>',
+ keys:'<svg viewBox="0 0 24 24"><g><circle cx="6" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="6" cy="11" r="2"/><circle cx="12" cy="11" r="2"/><circle cx="18" cy="11" r="2"/><circle cx="6" cy="17" r="2"/><circle cx="12" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></g></svg>'
+};
+
+const contacts=[];
+const cById=id=>contacts.find(c=>c.id===id);
+
+const apps=[
+ {k:'phone',n:'טלפון',bg:'linear-gradient(#5ff777,#28c840)',ic:I.phone},
+ {k:'msg',n:'הודעות',bg:'linear-gradient(#5ff777,#28c840)',ic:I.msg},
+ {k:'facetime',n:'פייסטיים',bg:'linear-gradient(#5ff777,#1fa83a)',ic:I.video},
+ {k:'camera',n:'מצלמה',bg:'linear-gradient(#e9e9ee,#b9b9c0)',ic:I.cam},
+ {k:'photos',n:'תמונות',bg:'#fff',ic:I.photos},
+ {k:'games',n:'משחקים',bg:'linear-gradient(#ff5f6d,#ffc371)',ic:I.games},
+ {k:'friends',n:/claude/i.test(location.hostname)||!/^https?:$/.test(location.protocol)?'חברים':'המספר שלי',bg:'linear-gradient(#36d1dc,#5b86e5)',ic:I.friends},
+ {k:'share',n:'שיתוף',bg:'linear-gradient(#0a84ff,#0040dd)',ic:I.share},
+ {k:'calc',n:'מחשבון',bg:'#1c1c1e',ic:I.calc},
+ {k:'clock',n:'שעון',bg:'#000',ic:I.clock}
+];
+const dockKeys=['phone','msg','camera','games'];
+const appHTML=a=>`<button class="app" data-open="${a.k}"><span class="ico" style="background:${a.bg}">${a.ic}</span>${a.k==='msg'?'<b class="badge" id="badge" hidden></b>':''}<span>${a.n}</span></button>`;
+$('#grid').innerHTML=apps.filter(a=>!dockKeys.includes(a.k)).map(appHTML).join('');
+$('#dock').innerHTML=dockKeys.map(k=>appHTML(apps.find(a=>a.k===k))).join('');
+
+/* clock */
+const tick=()=>{const d=new Date(),t=d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});$('#stime').textContent=t;$('#bigclock').textContent=t;$('#date').textContent=d.toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'})};
+tick();setInterval(tick,10000);
+
+/* sounds */
+let ac;const beep=(f=440,d=.12,type='sine',v=.15)=>{try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch{}};
+
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.opacity=1;clearTimeout(e._t);e._t=setTimeout(()=>e.style.opacity=0,1800)};
+
+/* state */
+let threads=store.get('threads',{});
+let photos=store.get('photos',[]);
+let recents=store.get('recents',[]);
+let unread=store.get('unread',0);
+let me=store.get('me','');
+const saveThreads=()=>store.set('threads',threads);
+const setBadge=()=>{const b=$('#badge');if(b){b.hidden=!unread;b.textContent=unread}store.set('unread',unread)};
+setBadge();
+
+let cleanup=[];
+const view=(html,cls='')=>{stopAll();$('#app').innerHTML=`<div class="view ${cls}">${html}</div>`;const dark=!/black|call/.test(cls);$('#status').classList.toggle('dark',dark);$('#homebar').classList.toggle('dark',dark);return $('#app .view')};
+const stopAll=()=>{cleanup.forEach(f=>{try{f()}catch{}});cleanup=[]};
+const goHome=()=>{stopAll();$('#app').innerHTML='';$('#status').classList.remove('dark');$('#homebar').classList.remove('dark');$('#island').classList.remove('big');cur=null};
+let cur=null;
+const open=k=>{cur=k;beep(660,.05);(A[k]||goHome)()};
+
+document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){open(o.dataset.open)}});
+$('#homehit').onclick=goHome;$('#homebar').onclick=goHome;
+
+const backBar=(title,right='')=>`<div class="bar"><button class="back" data-open="home">‹ בית</button><h2>${title}</h2><span>${right}</span></div>`;
+
+/* camera stream helper */
+let stream=null;
+const getCam=async(facing='user')=>{try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});cleanup.push(()=>{stream&&stream.getTracks().forEach(t=>t.stop());stream=null});return stream}catch(e){return null}};
+
+/* notifications */
+const notify=(c,text)=>{const n=$('#notif');n.innerHTML=`<span class="av" style="background:${c.c}">${esc(c.n[0])}</span><div><b>${esc(c.n)}</b><small>${esc(text)}</small></div>`;n.classList.add('show');beep(880,.1);setTimeout(()=>beep(1175,.12),120);n.onclick=()=>{n.classList.remove('show');openThread(c.id)};clearTimeout(n._t);n._t=setTimeout(()=>n.classList.remove('show'),3500)};
+
+const A={};
+A.home=goHome;
+
+/* PEOPLE (real contacts) */
+let people=store.get('people',[]);const savePeople=()=>store.set('people',people);
+let chats=store.get('chats',{});
+const saveChats=()=>{for(let i=0;i<6;i++){try{localStorage.setItem('ip_chats',JSON.stringify(chats));return}catch{let n=0;Object.values(chats).forEach(t=>t.forEach(m=>{if(m.audio&&n<5){delete m.audio;m.t='🎤 הודעה קולית (נמחקה מהזיכרון)';n++}}));if(!n)return}}};
+const pByNum=n=>people.find(p=>p.num===n);
+const colorOf=n=>['#ff6b81','#3d8bff','#a259ff','#2ec27e','#ff9500','#5e5ce6','#36a3dc'][(+n||0)%7];
+const nameOf=n=>(pByNum(n)||{}).n||n;
+const avatar=(n,num)=>`<span class="av" style="background:${colorOf(num)}">${esc((n||'?')[0])}</span>`;
+const noWeb=()=>`<button data-open="friends" style="display:block;width:100%;text-align:start;background:#e8f4ff;color:#004a99;border-radius:14px;padding:12px;margin:8px 0;font-size:14px">💬 לדבר עם חברים אמיתיים? פתח את אפליקציית <b>חברים</b>: צ׳אט ושיחה חיים עם כל מי שפתח את הקישור עכשיו.</button>`;
+const addContactView=(back,pre='')=>{
+ view(`<div class="bar"><button class="back" id="acb">‹ ביטול</button><h2>איש קשר חדש</h2><span></span></div><div class="body"><form id="acf"><p class="note">הכנס את השם ואת המספר שמופיע לחבר באפליקציית <b>המספר שלי</b>.</p><input id="acn" maxlength="20" placeholder="שם" autocomplete="off" style="width:100%;border:1px solid #ccc;border-radius:12px;padding:10px;margin:6px 0"><input id="acm" inputmode="numeric" maxlength="6" placeholder="מספר (6 ספרות)" autocomplete="off" style="width:100%;border:1px solid #ccc;border-radius:12px;padding:10px;margin:6px 0;direction:ltr;text-align:center"><button class="pill" style="width:100%;margin-top:8px">שמור</button></form></div>`);
+ $('#acm').value=pre;$('#acb').onclick=back;
+ $('#acf').onsubmit=e=>{e.preventDefault();const n=$('#acn').value.trim(),num=$('#acm').value.replace(/\D/g,'');if(!n)return toast('כתוב שם');if(num.length!==6)return toast('המספר צריך 6 ספרות');if(num===myNum)return toast('זה המספר שלך 🙂');const ex=pByNum(num);if(ex)ex.n=n;else people.push({n,num});people.sort((a,b)=>a.n.localeCompare(b.n,'he'));savePeople();toast('נשמר ✓');back()}};
+
+/* PHONE */
+let phoneTab='contacts';
+A.phone=()=>{
+ const v=view(backBar('טלפון','<button class="back" id="padd" aria-label="הוסף איש קשר" style="font-size:26px">+</button>')+`<div class="tabs"><button data-t="contacts">אנשי קשר</button><button data-t="recents">אחרונים</button><button data-t="pad">חייגן</button></div><div class="body" id="pb"></div>`);
+ $('#padd').onclick=()=>addContactView(A.phone);
+ const draw=()=>{
+  v.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===phoneTab));
+  const pb=$('#pb');const top=WEB?'':noWeb();
+  if(phoneTab==='contacts')pb.innerHTML=top+(people.length?'<div class="list">'+people.map(c=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #0001">${avatar(c.n,c.num)}<span style="flex:1">${esc(c.n)}<small style="display:block;color:#8a8a8e;direction:ltr;text-align:end">${esc(c.num)}</small></span><button data-call="${esc(c.num)}" class="round" style="background:#34c759;color:#fff" aria-label="שיחה">📞</button><button data-vcall="${esc(c.num)}" class="round" style="background:#0a84ff;color:#fff" aria-label="וידאו">📹</button></div>`).join('')+'</div>':`<p class="empty">אין עדיין אנשי קשר.<br>לחץ על <b>+</b> כדי להוסיף חבר לפי המספר שלו.</p>`);
+  if(phoneTab==='recents')pb.innerHTML=recents.length?'<div class="list">'+recents.map(r=>`<button data-call="${esc(r.num||'')}">${avatar(nameOf(r.num),r.num)}<span>${esc(nameOf(r.num))}<small>${r.video?'וידאו':'שיחה'} · ${esc(r.t)}</small></span></button>`).join('')+'</div>':'<p class="empty">אין שיחות אחרונות</p>';
+  if(phoneTab==='pad'){let num='';pb.innerHTML=`<div class="num" id="num"></div><div class="pad">${[['1',''],['2','ABC'],['3','DEF'],['4','GHI'],['5','JKL'],['6','MNO'],['7','PQRS'],['8','TUV'],['9','WXYZ'],['*',''],['0','+'],['#','']].map(([d,l])=>`<button data-d="${d}">${d}<small>${l}</small></button>`).join('')}</div><button class="callbtn" id="dial" aria-label="חייג">${I.call}</button>`;
+   const tones={'1':697,'2':770,'3':852,'4':941,'5':1000,'6':1100,'7':1209,'8':1336,'9':1477,'0':941,'*':600,'#':650};
+   pb.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{num+=b.dataset.d;$('#num').textContent=num;beep(tones[b.dataset.d],.12)});
+   $('#dial').onclick=()=>{if(!num)return;if(!WEB)return open('friends');if(/^\d{6}$/.test(num))return realCall(num,false);toast('מספר של חבר הוא 6 ספרות')}}
+ };
+ v.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{phoneTab=b.dataset.t;draw()});
+ v.addEventListener('click',e=>{const b=e.target.closest('[data-call],[data-vcall]');if(!b)return;const n=b.dataset.call||b.dataset.vcall;if(!n)return;if(!WEB)return open('friends');realCall(n,!!b.dataset.vcall)});
+ draw();
+};
+
+/* CALL */
+const speak=t=>{try{const u=new SpeechSynthesisUtterance(t.replace(/[^\p{L}\p{N}\s?!.,]/gu,''));u.lang='he-IL';speechSynthesis.speak(u);cleanup.push(()=>speechSynthesis.cancel())}catch{}};
+const addRecent=(c,video)=>{recents.unshift({id:c.id,num:c.p,video,t:new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})});recents=recents.slice(0,30);store.set('recents',recents)};
+const startCall=(c,video)=>{
+ addRecent(c,video);
+ if(video)return startVideo(c);
+ const v=view(`<span class="av" style="background:${c.c}">${esc(c.n[0])}</span><h3>${esc(c.n)}</h3><p id="cst">מחייג...</p>
+ <div class="ctrl"><button id="mu">${I.mute}<span>השתק</span></button><button id="kp">${I.keys}<span>מקשים</span></button><button id="sp">${I.spk}<span>רמקול</span></button><button id="vd">${I.video.replace('#fff','currentColor')}<span>פייסטיים</span></button><button id="ad"><b style="font-size:24px">+</b><span>הוסף</span></button><button id="ct"><b style="font-size:20px">👤</b><span>אנשי קשר</span></button></div>
+ <button class="end" id="end" aria-label="נתק">${I.call}</button>`,'call black');
+ $('#island').classList.add('big');
+ let rings=0,sec=0;const st=$('#cst');
+ const ring=setInterval(()=>{beep(440,.4,'sine',.08);setTimeout(()=>beep(480,.4,'sine',.08),50);if(++rings>=3){clearInterval(ring);connected()}},1300);
+ let tm;const connected=()=>{st.textContent='00:00';beep(990,.08);speak(c.hello||'הלו?');tm=setInterval(()=>{sec++;st.textContent=String(sec/60|0).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');if(sec%7===0&&c.r)speak(c.r[Math.random()*c.r.length|0])},1000)};
+ cleanup.push(()=>{clearInterval(ring);clearInterval(tm);$('#island').classList.remove('big')});
+ v.querySelectorAll('.ctrl button').forEach(b=>b.onclick=()=>b.classList.toggle('on'));
+ $('#vd').onclick=()=>startVideo(c);
+ $('#end').onclick=()=>{beep(300,.25);goHome();toast('השיחה הסתיימה')};
+};
+
+/* FACETIME */
+A.facetime=()=>{
+ const v=view(backBar('פייסטיים')+`<div class="body">${WEB?'':noWeb()}${people.length?`<div class="list">${people.map(c=>`<button data-vcall="${esc(c.num)}">${avatar(c.n,c.num)}<span>${esc(c.n)}<small>שיחת וידאו</small></span><span style="margin-inline-start:auto;font-size:24px">📹</span></button>`).join('')}</div>`:`<p class="empty">אין אנשי קשר. הוסף חבר באפליקציית טלפון.</p>`}</div>`);
+ v.addEventListener('click',e=>{const b=e.target.closest('[data-vcall]');if(!b)return;if(!WEB)return open('friends');realCall(b.dataset.vcall,true)});
+};
+const faceSVG=c=>`<svg class="face" viewBox="0 0 200 200"><circle cx="100" cy="100" r="90" fill="${c.c}"/><g id="eyes"><circle cx="70" cy="85" r="12" fill="#fff"/><circle cx="130" cy="85" r="12" fill="#fff"/><circle cx="72" cy="87" r="6" fill="#222"/><circle cx="132" cy="87" r="6" fill="#222"/></g><ellipse id="mouth" cx="100" cy="135" rx="28" ry="8" fill="#5a1020"/><circle cx="55" cy="115" r="9" fill="#fff3"/><circle cx="145" cy="115" r="9" fill="#fff3"/></svg>`;
+const startVideo=c=>{
+ const v=view(`<div class="vc"><div class="them" style="background:linear-gradient(${c.c},#111)">${faceSVG(c)}<p style="position:absolute;top:20px;inset-inline-end:20px;margin:0;font-size:20px;font-weight:600">${esc(c.n)}<br><small id="vst" style="font-weight:400;font-size:14px">מתחבר...</small></p></div>
+ <div class="pip" id="pip"><div class="fake" style="font-size:12px">מצלמה</div></div>
+ <div class="vcui"><button id="vm">${I.mute}</button><button id="vf" title="הפוך מצלמה">🔄</button><button class="red" id="ve" aria-label="נתק">${I.call.replace('<svg','<svg style="rotate:135deg"')}</button></div></div>`,'black');
+ getCam('user').then(s=>{if(!s){$('#pip').innerHTML='<div class="fake" style="font-size:11px">המצלמה לא זמינה כאן</div>';return}const vd=document.createElement('video');vd.autoplay=vd.muted=vd.playsInline=true;vd.srcObject=s;$('#pip').innerHTML='';$('#pip').append(vd)});
+ let t=0;const mouth=v.querySelector('#mouth'),eyes=v.querySelector('#eyes');
+ const anim=setInterval(()=>{t++;mouth.setAttribute('ry',talking?4+Math.abs(Math.sin(t*.9))*16:6);if(t%30===0)eyes.style.transform='scaleY(.1)',eyes.style.transformOrigin='100px 87px',setTimeout(()=>eyes.style.transform='',120)},90);
+ let talking=false,sec=0;
+ const conn=setTimeout(()=>{talking=true;speak(c.hello||'היי!');setTimeout(()=>talking=false,2200)},1500);
+ const tm=setInterval(()=>{sec++;const s=$('#vst');if(s&&sec>1)s.textContent=String(sec/60|0).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');if(sec%8===0&&c.r){talking=true;speak(c.r[Math.random()*c.r.length|0]);setTimeout(()=>talking=false,2000)}},1000);
+ cleanup.push(()=>{clearInterval(anim);clearInterval(tm);clearTimeout(conn)});
+ $('#vm').onclick=e=>{e.currentTarget.style.background=e.currentTarget.style.background?'':'#fff8';toast('מיקרופון')};
+ $('#vf').onclick=()=>{const p=$('#pip');p.style.insetInlineStart=p.style.insetInlineStart?'':'auto';p.style.insetInlineEnd=p.style.insetInlineStart?'16px':''};
+ $('#ve').onclick=()=>{beep(300,.25);goHome();toast('שיחת הווידאו הסתיימה')};
+};
+
+/* MESSAGES */
+const lastOf=n=>{const t=chats[n]||[];return t[t.length-1]};
+A.msg=()=>{
+ unread=0;setBadge();
+ const list=people.slice().sort((a,b)=>((lastOf(b.num)||{}).at||0)-((lastOf(a.num)||{}).at||0));
+ const v=view(backBar('הודעות','<button class="back" id="madd" aria-label="הוסף איש קשר" style="font-size:26px">+</button>')+`<div class="body">${WEB?'':noWeb()}${list.length?`<div class="list">${list.map(c=>{const l=lastOf(c.num);return`<button data-th="${esc(c.num)}">${avatar(c.n,c.num)}<span>${esc(c.n)}<small>${l?esc(l.audio?'🎤 הודעה קולית':l.img?'📷 תמונה':l.t||''):'התחל שיחה'}</small></span></button>`}).join('')}</div>`:`<p class="empty">אין עדיין אנשי קשר.<br>לחץ על <b>+</b> כדי להוסיף חבר.</p>`}</div>`);
+ $('#madd').onclick=()=>addContactView(A.msg);
+ v.addEventListener('click',e=>{const b=e.target.closest('[data-th]');if(b)openThread(b.dataset.th)});
+};
+const bubble=(m,who)=>`<div class="msg ${m.me?'me':''}">${who?`<span class="who">${esc(who)}</span>`:''}${m.img?`<img src="${esc(m.img)}" alt="תמונה">`:m.audio?`<audio controls preload="metadata" src="${esc(m.audio)}" style="max-width:220px;height:40px"></audio>`:esc(m.t||'')}${m.me&&m.st?`<small style="display:block;font-size:10px;opacity:.75;text-align:end">${m.st==='ok'?'✓✓ נמסר':'⏳ ממתין שהחבר יתחבר'}</small>`:''}</div>`;
+let openNum=null;
+const openThread=num=>{
+ cur='thread';openNum=num;
+ const v=view(`<div class="bar"><button class="back" data-open="msg">‹ הודעות</button><h2>${esc(nameOf(num))}</h2><span><button class="back" id="tc" aria-label="שיחה">📞</button><button class="back" id="tv" aria-label="וידאו">📹</button></span></div><div class="body" id="tb" style="padding:0"><div class="bubble-wrap" id="bw"></div></div><form class="compose" id="cf"><button type="button" class="send" id="mic" style="background:#ff3b30" aria-label="הקלט הודעה קולית">🎤</button><button type="button" class="send" id="ph" style="background:#e9e9ee;color:#000" aria-label="שלח תמונה">📷</button><input id="ti" placeholder="הודעה" autocomplete="off" maxlength="1000"><button class="send" aria-label="שלח">↑</button></form>`);
+ cleanup.push(()=>{openNum=null;stopRec(true)});
+ const draw=()=>{const t=chats[num]||[];$('#bw').innerHTML=t.length?t.map(m=>bubble(m)).join(''):'<p class="empty">אין הודעות עדיין. כתוב משהו או הקלט הודעה קולית 🎤</p>';const b=$('#tb');b.scrollTop=b.scrollHeight};
+ threadRedraw=draw;draw();
+ $('#tc').onclick=()=>WEB?realCall(num,false):open('friends');
+ $('#tv').onclick=()=>WEB?realCall(num,true):open('friends');
+ $('#cf').onsubmit=e=>{e.preventDefault();const i=$('#ti');const t=i.value.trim();if(!t)return;i.value='';sendChat(num,{t});beep(700,.06)};
+ $('#ph').onclick=()=>{if(!photos.length){toast('אין תמונות. צלם קודם במצלמה!');return}const img=new Image();img.onload=()=>{const cv=document.createElement('canvas'),sc=Math.min(1,480/Math.max(img.width,img.height));cv.width=img.width*sc;cv.height=img.height*sc;cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);sendChat(num,{img:cv.toDataURL('image/jpeg',.7)})};img.src=photos[0]};
+ $('#mic').onclick=()=>rec?stopRec(false):startRec(num);
+};
+let threadRedraw=()=>{};
+/* voice notes */
+let rec=null;
+const startRec=async num=>{let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch{return toast('צריך לאשר מיקרופון בדפדפן')}
+ const type=['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
+ let mr;try{mr=new MediaRecorder(st,type?{mimeType:type,audioBitsPerSecond:24000}:{})}catch{st.getTracks().forEach(t=>t.stop());return toast('ההקלטה לא נתמכת בדפדפן הזה')}
+ const chunks=[];mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+ rec={mr,st,num,chunks,t0:Date.now(),cancel:false};mr.start();beep(900,.08);
+ const i=$('#ti'),m=$('#mic');if(m){m.textContent='■';m.style.background='#000'}
+ rec.iv=setInterval(()=>{const s=(Date.now()-rec.t0)/1000|0;if(i){i.value='';i.placeholder='🔴 מקליט '+s+' שניות... גע ב-■ לשליחה'}if(s>=60)stopRec(false)},250);
+ mr.onstop=()=>{const r=rec;rec=null;clearInterval(r.iv);r.st.getTracks().forEach(t=>t.stop());const m=$('#mic'),i=$('#ti');if(m){m.textContent='🎤';m.style.background='#ff3b30'}if(i)i.placeholder='הודעה';
+  if(r.cancel||Date.now()-r.t0<700)return;const blob=new Blob(r.chunks,{type:r.mr.mimeType||'audio/webm'});const fr=new FileReader();fr.onload=()=>{sendChat(r.num,{audio:fr.result,dur:(Date.now()-r.t0)/1000|0});beep(700,.06)};fr.readAsDataURL(blob)}};
+const stopRec=cancel=>{if(!rec)return;rec.cancel=cancel;try{rec.mr.stop()}catch{}};
+/* CAMERA */
+const filters=[['רגיל','none'],['שחור-לבן','grayscale(1)'],['וינטג׳','sepia(.8) contrast(1.1)'],['חם','saturate(1.6) hue-rotate(-15deg)'],['קר','hue-rotate(180deg) saturate(1.2)'],['קומיקס','contrast(1.8) saturate(2)'],['הפוך','invert(1)']];
+A.camera=()=>{
+ let fi=0,facing='user';
+ const v=view(`<div class="cam" id="cam"><div class="fake" id="cfake"><div><p style="font-size:44px;margin:0">📷</p><p>מפעיל מצלמה...</p></div></div><div class="flash" id="flash"></div></div>
+ <div class="filters">${filters.map((f,i)=>`<button data-f="${i}" class="${i?'':'on'}">${f[0]}</button>`).join('')}</div>
+ <div class="camui"><button class="thumb" id="th" aria-label="תמונות" style="background-image:${photos[0]?`url(${photos[0]})`:'none'}"></button><button class="shutter" id="shot" aria-label="צלם"></button><button class="round" id="flip" aria-label="הפוך מצלמה">🔄</button></div>
+ <input type="file" id="fileIn" accept="image/*" capture="environment" hidden>`,'black');
+ let vd=null;
+ const start=async()=>{stopAll();const s=await getCam(facing);if(!s){$('#cfake').innerHTML='<div><p style="font-size:40px;margin:0">📷</p><p>המצלמה החיה לא זמינה כאן.<br>לחץ על הכפתור הלבן כדי לצלם או לבחור תמונה.</p></div>';return}
+  vd=document.createElement('video');vd.autoplay=vd.muted=vd.playsInline=true;vd.srcObject=s;vd.className=facing==='user'?'mirror':'';vd.style.filter=filters[fi][1];$('#cfake').replaceWith(vd);vd.id='cfake'};
+ start();
+ v.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{fi=+b.dataset.f;v.querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('on',x===b));if(vd)vd.style.filter=filters[fi][1]});
+ const save=url=>{photos.unshift(url);photos=photos.slice(0,40);store.set('photos',photos);$('#th').style.backgroundImage=`url(${url})`;toast('נשמר בתמונות')};
+ const fromImg=(img,w,h,mirror)=>{const cv=document.createElement('canvas'),sc=Math.min(1,720/Math.max(w,h));cv.width=w*sc;cv.height=h*sc;const x=cv.getContext('2d');x.filter=filters[fi][1];if(mirror){x.translate(cv.width,0);x.scale(-1,1)}x.drawImage(img,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.75)};
+ $('#shot').onclick=()=>{
+  if(vd&&vd.videoWidth){const f=$('#flash');f.style.opacity=1;setTimeout(()=>f.style.opacity=0,120);beep(2000,.04,'square',.05);save(fromImg(vd,vd.videoWidth,vd.videoHeight,facing==='user'))}
+  else $('#fileIn').click()};
+ $('#fileIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{save(fromImg(img,img.naturalWidth,img.naturalHeight,false));URL.revokeObjectURL(img.src)};img.src=URL.createObjectURL(f)};
+ $('#flip').onclick=()=>{facing=facing==='user'?'environment':'user';if(vd){const ph=document.createElement('div');ph.className='fake';ph.id='cfake';vd.replaceWith(ph);vd=null}start()};
+ $('#th').onclick=()=>open('photos');
+};
+
+/* PHOTOS */
+A.photos=()=>{
+ const v=view(backBar('תמונות')+`<div class="body" style="padding:0">${photos.length?`<div class="photos">${photos.map((p,i)=>`<img src="${p}" data-i="${i}" alt="תמונה ${i+1}">`).join('')}</div>`:'<p class="empty">אין עדיין תמונות.<br>פתח את המצלמה וצלם!</p>'}</div>`);
+ v.addEventListener('click',e=>{const im=e.target.closest('[data-i]');if(!im)return;const i=+im.dataset.i;const d=document.createElement('div');d.className='big-photo';d.innerHTML=`<img src="${photos[i]}" alt=""><div class="ft"><button id="pc">סגור</button><button id="ps">שלח לחבר</button><button id="pd" style="color:#ff3b30">מחק</button></div>`;v.append(d);
+  d.querySelector('#pc').onclick=()=>d.remove();
+  d.querySelector('#pd').onclick=()=>{photos.splice(i,1);store.set('photos',photos);A.photos()};
+  d.querySelector('#ps').onclick=()=>{const p=photos[i];photos.splice(i,1);photos.unshift(p);store.set('photos',photos);open('friends');toast('בחר "שלח תמונה" בצ׳אט')}});
+};
+
+/* GAMES */
+A.games=()=>{
+ const g=[['race','מרוץ טורבו','התחמק ממכוניות, אסוף מטבעות','linear-gradient(135deg,#ff416c,#ff4b2b)','🏎️'],['brick','שובר לבנים','שבור את כל הלבנים, 5 שלבים','linear-gradient(135deg,#7f00ff,#e100ff)','🧱'],['runner','קופצן','קפוץ מעל מכשולים, קפיצה כפולה','linear-gradient(135deg,#f7971e,#ffd200)','🦊'],['memory','זיכרון','מצא את הזוגות, 3 שלבים','linear-gradient(135deg,#11998e,#38ef7d)','🃏'],['snake','נחש','אכול תפוחים ותגדל','#2ec27e','🐍'],['ttt','איקס עיגול','נגד המחשב','#5e5ce6','⭕'],['g2048','2048','חבר מספרים זהים','#ff9500','🔢'],['catch','תפוס את הכוכבים','גרור את הסל','#ff2d55','⭐']];
+ const v=view(backBar('משחקים')+`<div class="body games">${g.map(x=>`<button class="game" data-g="${x[0]}" style="background:${x[3]}"><span style="font-size:36px">${x[4]}</span><span>${x[1]}<small>${x[2]} · שיא: ${store.get('best_'+x[0],0)}</small></span></button>`).join('')}</div>`);
+ v.addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b)G[b.dataset.g]()});
+};
+const gameBar=t=>`<div class="bar"><button class="back" data-open="games">‹ משחקים</button><h2>${t}</h2><span></span></div>`;
+const best=(k,s)=>{const b=store.get('best_'+k,0);if(s>b){store.set('best_'+k,s);return s}return b};
+const G={};
+G.snake=()=>{
+ const v=view(gameBar('נחש')+`<div class="gamebox"><div class="score"><span>ניקוד: <b id="sc">0</b></span><span>שיא: <b id="bs">${store.get('best_snake',0)}</b></span></div><canvas class="gamecv" id="cv" width="300" height="300"></canvas><div class="dpad"><span></span><button data-dir="0,-1" aria-label="למעלה">▲</button><span></span><button data-dir="-1,0" aria-label="שמאלה">◀</button><button id="go" style="font-size:14px">התחל</button><button data-dir="1,0" aria-label="ימינה">▶</button><span></span><button data-dir="0,1" aria-label="למטה">▼</button><span></span></div></div>`);
+ const cv=$('#cv'),x=cv.getContext('2d'),N=15,S=20;
+ let sn,d,nd,food,score,loop,alive=false;
+ const place=()=>{do food=[Math.random()*N|0,Math.random()*N|0];while(sn.some(p=>p[0]===food[0]&&p[1]===food[1]))};
+ const draw=()=>{x.fillStyle='#16213e';x.fillRect(0,0,300,300);x.fillStyle='#ff4757';x.beginPath();x.arc(food[0]*S+10,food[1]*S+10,8,0,7);x.fill();sn.forEach((p,i)=>{x.fillStyle=i?'#2ed573':'#7bed9f';x.beginPath();x.roundRect(p[0]*S+1,p[1]*S+1,S-2,S-2,6);x.fill()})};
+ const reset=()=>{sn=[[7,7],[6,7],[5,7]];d=[1,0];nd=d;score=0;$('#sc').textContent=0;place();draw()};
+ const step=()=>{d=nd;const h=[sn[0][0]+d[0],sn[0][1]+d[1]];if(h[0]<0||h[1]<0||h[0]>=N||h[1]>=N||sn.some(p=>p[0]===h[0]&&p[1]===h[1])){clearInterval(loop);alive=false;beep(200,.4,'sawtooth');$('#bs').textContent=best('snake',score);x.fillStyle='#000a';x.fillRect(0,0,300,300);x.fillStyle='#fff';x.font='bold 26px Rubik';x.textAlign='center';x.fillText('נפסלת! ניקוד '+score,150,150);$('#go').textContent='שוב';return}
+  sn.unshift(h);if(h[0]===food[0]&&h[1]===food[1]){score++;$('#sc').textContent=score;beep(880,.07);place()}else sn.pop();draw()};
+ reset();
+ $('#go').onclick=()=>{reset();clearInterval(loop);alive=true;loop=setInterval(step,140);$('#go').textContent='⏸'};
+ const turn=(a,b)=>{if(a!==-d[0]||b!==-d[1])nd=[a,b]};
+ v.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>{const[a,c]=b.dataset.dir.split(',').map(Number);turn(a,c)});
+ const kd=e=>{const m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(m){e.preventDefault();turn(...m)}};
+ addEventListener('keydown',kd);
+ let sx,sy;cv.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY});cv.addEventListener('pointerup',e=>{const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<20)return;Math.abs(dx)>Math.abs(dy)?turn(Math.sign(dx),0):turn(0,Math.sign(dy))});
+ cleanup.push(()=>{clearInterval(loop);removeEventListener('keydown',kd)});
+};
+G.ttt=()=>{
+ let b,over,wins=store.get('ttt_w',0);
+ const v=view(gameBar('איקס עיגול')+`<div class="gamebox"><p id="tm" style="font-size:20px;font-weight:600;margin:4px">התור שלך (X)</p><div class="ttt" id="tt"></div><p>ניצחונות: <b id="tw">${wins}</b></p><button class="pill" id="tr">משחק חדש</button></div>`);
+ const L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+ const win=p=>L.find(l=>l.every(i=>b[i]===p));
+ const draw=()=>{$('#tt').innerHTML=b.map((c,i)=>`<button data-c="${i}" style="color:${c==='X'?'#0a84ff':'#ff2d55'}">${c||''}</button>`).join('')};
+ const end=t=>{over=true;$('#tm').textContent=t};
+ const ai=()=>{const free=b.map((c,i)=>c?null:i).filter(i=>i!==null);const tryP=p=>free.find(i=>{b[i]=p;const w=win(p);b[i]=null;return w});let m=tryP('O')??tryP('X')??(b[4]?null:4)??[0,2,6,8].filter(i=>!b[i])[Math.random()*4|0]??free[Math.random()*free.length|0];if(Math.random()<.15)m=free[Math.random()*free.length|0];b[m]='O';beep(500,.06)};
+ const reset=()=>{b=Array(9).fill(null);over=false;$('#tm').textContent='התור שלך (X)';draw()};
+ $('#tt').onclick=e=>{const c=e.target.closest('[data-c]');if(!c||over||b[c.dataset.c])return;b[c.dataset.c]='X';beep(700,.06);if(win('X')){draw();wins++;store.set('ttt_w',wins);best('ttt',wins);$('#tw').textContent=wins;beep(1200,.3);return end('ניצחת! 🎉')}if(b.every(Boolean)){draw();return end('תיקו')}$('#tm').textContent='המחשב חושב...';over=true;draw();setTimeout(()=>{over=false;ai();draw();if(win('O'))return end('המחשב ניצח 🤖');if(b.every(Boolean))return end('תיקו');$('#tm').textContent='התור שלך (X)'},450)};
+ $('#tr').onclick=reset;reset();
+};
+G.g2048=()=>{
+ const v=view(gameBar('2048')+`<div class="gamebox"><div class="score"><span>ניקוד: <b id="sc">0</b></span><span>שיא: <b id="bs">${store.get('best_g2048',0)}</b></span></div><div class="g2048" id="gb"></div><p class="note">החלק עם האצבע או חיצים במקלדת</p><button class="pill" id="nr">משחק חדש</button></div>`);
+ const col={2:'#eee4da',4:'#ede0c8',8:'#f2b179',16:'#f59563',32:'#f67c5f',64:'#f65e3b',128:'#edcf72',256:'#edcc61',512:'#edc850',1024:'#edc53f',2048:'#edc22e'};
+ let g,score;
+ const add=()=>{const e=[];g.forEach((v,i)=>!v&&e.push(i));if(e.length)g[e[Math.random()*e.length|0]]=Math.random()<.9?2:4};
+ const draw=()=>{$('#gb').innerHTML=g.map(v=>`<div style="${v?`background:${col[v]||'#3c3a32'};color:${v>4?'#fff':'#776e65'};font-size:${v>512?20:26}px`:''}">${v||''}</div>`).join('');$('#sc').textContent=score;$('#bs').textContent=best('g2048',score)};
+ const move=dir=>{let moved=false;for(let a=0;a<4;a++){const idx=[0,1,2,3].map(b=>dir==='L'?a*4+b:dir==='R'?a*4+3-b:dir==='U'?b*4+a:(3-b)*4+a);let row=idx.map(i=>g[i]).filter(Boolean);for(let i=0;i<row.length-1;i++)if(row[i]===row[i+1]){row[i]*=2;score+=row[i];row.splice(i+1,1)}while(row.length<4)row.push(0);idx.forEach((i,k)=>{if(g[i]!==row[k])moved=true;g[i]=row[k]})}
+  if(moved){add();beep(520,.05);draw();const can=g.some(v=>!v)||g.some((v,i)=>(i%4<3&&v===g[i+1])||(i<12&&v===g[i+4]));if(!can)toast('המשחק נגמר! ניקוד '+score)}};
+ const reset=()=>{g=Array(16).fill(0);score=0;add();add();draw()};
+ reset();$('#nr').onclick=reset;
+ const kd=e=>{const m={ArrowLeft:'L',ArrowRight:'R',ArrowUp:'U',ArrowDown:'D'}[e.key];if(m){e.preventDefault();move(m)}};
+ addEventListener('keydown',kd);cleanup.push(()=>removeEventListener('keydown',kd));
+ let sx,sy;const gb=$('#gb');gb.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY});gb.addEventListener('pointerup',e=>{const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<25)return;move(Math.abs(dx)>Math.abs(dy)?(dx>0?'R':'L'):(dy>0?'D':'U'))});
+};
+G.catch=()=>{
+ const v=view(gameBar('תפוס את הכוכבים')+`<div class="gamebox"><div class="score"><span>ניקוד: <b id="sc">0</b></span><span>חיים: <b id="lv">❤️❤️❤️</b></span><span>שיא: <b id="bs">${store.get('best_catch',0)}</b></span></div><canvas class="gamecv" id="cv" width="300" height="420"></canvas><button class="pill" id="go">התחל</button></div>`);
+ const cv=$('#cv'),x=cv.getContext('2d');let px=150,items=[],score=0,lives=3,raf,run=false,t=0;
+ const pos=e=>{const r=cv.getBoundingClientRect();px=Math.max(30,Math.min(270,(e.clientX-r.left)/r.width*300))};
+ cv.addEventListener('pointermove',pos);cv.addEventListener('pointerdown',pos);
+ const kd=e=>{if(e.key==='ArrowLeft')px=Math.max(30,px-25);if(e.key==='ArrowRight')px=Math.min(270,px+25)};addEventListener('keydown',kd);
+ const star=(cx,cy,r,c)=>{x.fillStyle=c;x.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,rr=i%2?r/2.3:r;x.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr)}x.fill()};
+ const frame=()=>{t++;x.fillStyle='#16213e';x.fillRect(0,0,300,420);
+  for(let i=0;i<30;i++){x.fillStyle='#ffffff22';x.fillRect((i*97)%300,(i*53+t*.3)%420,2,2)}
+  if(t%Math.max(18,45-score)===0)items.push({x:20+Math.random()*260,y:-20,v:2+Math.random()*2+score/15,bomb:Math.random()<.2});
+  items.forEach(it=>{it.y+=it.v;if(it.bomb){x.fillStyle='#222';x.beginPath();x.arc(it.x,it.y,13,0,7);x.fill();x.fillStyle='#ff4757';x.fillRect(it.x-2,it.y-20,4,8)}else star(it.x,it.y,15,'#ffd60a')});
+  items=items.filter(it=>{if(it.y>375&&it.y<400&&Math.abs(it.x-px)<38){if(it.bomb){lives--;beep(150,.3,'sawtooth')}else{score++;beep(1000+score*10,.06)}return false}if(it.y>440){if(!it.bomb){lives--;beep(250,.15)}return false}return true});
+  x.fillStyle='#ff9f43';x.beginPath();x.roundRect(px-38,385,76,24,8);x.fill();x.fillStyle='#ee5a24';x.fillRect(px-38,385,76,6);
+  $('#sc').textContent=score;$('#lv').textContent='❤️'.repeat(Math.max(0,lives))||'💀';
+  if(lives<=0){run=false;$('#bs').textContent=best('catch',score);x.fillStyle='#000a';x.fillRect(0,0,300,420);x.fillStyle='#fff';x.font='bold 26px Rubik';x.textAlign='center';x.fillText('נגמר! ניקוד '+score,150,210);$('#go').textContent='שוב';return}
+  raf=requestAnimationFrame(frame)};
+ $('#go').onclick=()=>{cancelAnimationFrame(raf);items=[];score=0;lives=3;t=0;run=true;$('#go').textContent='מחדש';frame()};
+ x.fillStyle='#16213e';x.fillRect(0,0,300,420);star(150,200,40,'#ffd60a');
+ cleanup.push(()=>{cancelAnimationFrame(raf);removeEventListener('keydown',kd)});
+};
+
+/* shared canvas game shell */
+const shell=(k,title,W,H,extra='')=>{view(gameBar(title)+`<div class="gamebox"><div class="score"><span>ניקוד: <b id="sc">0</b></span><span id="info"></span><span>שיא: <b id="bs">${store.get('best_'+k,0)}</b></span></div><canvas class="gamecv" id="cv" width="${W}" height="${H}"></canvas>${extra}<button class="pill" id="go">התחל</button></div>`);const cv=$('#cv');return{cv,x:cv.getContext('2d')}};
+const rr=(x,a,b,w,h,r,c)=>{x.fillStyle=c;x.beginPath();x.roundRect(a,b,w,h,r);x.fill()};
+const overlay=(x,W,H,t1,t2)=>{x.fillStyle='#000b';x.fillRect(0,0,W,H);x.fillStyle='#fff';x.textAlign='center';x.font='bold 28px Rubik';x.fillText(t1,W/2,H/2-10);x.font='18px Rubik';x.fillText(t2||'',W/2,H/2+22)};
+const parts=[];const burst=(px,py,c,n=12)=>{for(let i=0;i<n;i++)parts.push({x:px,y:py,vx:(Math.random()-.5)*6,vy:(Math.random()-.5)*6,l:30,c})};
+const drawParts=x=>{for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.15;p.l--;x.globalAlpha=p.l/30;x.fillStyle=p.c;x.fillRect(p.x,p.y,4,4);x.globalAlpha=1;if(p.l<=0)parts.splice(i,1)}};
+const canvasPos=(cv,e)=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*cv.width,(e.clientY-r.top)/r.height*cv.height]};
+
+G.race=()=>{
+ const W=300,H=480,{cv,x}=shell('race','מרוץ טורבו',W,H);
+ const lanes=[60,150,240];let lane=1,px=150,cars,coins,dist,score,speed,raf,run=false,stripe=0,level=1,shield=0;
+ const carCols=['#3d8bff','#2ec27e','#ffd60a','#a259ff','#ff9500'];
+ const car=(cx,cy,c,me)=>{x.save();x.translate(cx,cy);rr(x,-20,-36,40,72,10,'#0006');rr(x,-19,-38,38,72,10,c);rr(x,-14,-24,28,16,5,'#bfe6ff');rr(x,-14,10,28,12,4,'#9fd0ee');x.fillStyle=me?'#fff':'#ffe9a8';x.fillRect(-15,me?-38:30,8,5);x.fillRect(7,me?-38:30,8,5);x.fillStyle='#111';[-22,18].forEach(a=>{x.fillRect(a,-28,4,14);x.fillRect(a,12,4,14)});if(me){x.fillStyle='#fff';x.fillRect(-3,-38,6,72)}x.restore()};
+ const reset=()=>{cars=[];coins=[];dist=0;score=0;speed=5;level=1;lane=1;px=150;shield=0};
+ const draw=()=>{x.fillStyle='#2b8a3e';x.fillRect(0,0,W,H);for(let i=0;i<12;i++){x.fillStyle='#237032';x.beginPath();x.arc(i%2?14:286,((i*80+stripe*2)%(H+80))-40,14,0,7);x.fill()}
+  rr(x,20,-10,260,H+20,0,'#3a3a44');x.fillStyle='#fff';x.fillRect(22,0,4,H);x.fillRect(274,0,4,H);
+  x.fillStyle='#ffd60a';for(let y=-40+stripe%40;y<H;y+=40){x.fillRect(103,y,4,22);x.fillRect(193,y,4,22)}
+  coins.forEach(c=>{x.fillStyle='#ffd60a';x.beginPath();x.ellipse(c.x,c.y,10*Math.abs(Math.cos(c.y/15))+3,10,0,0,7);x.fill();x.strokeStyle='#b8860b';x.lineWidth=2;x.stroke()});
+  cars.forEach(c=>car(c.x,c.y,c.c,false));
+  car(px,H-70,'#ff2d55',true);if(shield>0){x.strokeStyle='#5ac8fa';x.lineWidth=3;x.beginPath();x.arc(px,H-70,46,0,7);x.stroke()}
+  drawParts(x)};
+ const frame=()=>{stripe+=speed;dist+=speed;px+=(lanes[lane]-px)*.3;
+  const lv=1+(dist/3000|0);if(lv>level){level=lv;speed+=1;toast('שלב '+level+'! 🚀');beep(1300,.15)}
+  if(Math.random()<.018+level*.004){const l=Math.random()*3|0;if(!cars.some(c=>c.l===l&&c.y<120))cars.push({l,x:lanes[l],y:-50,c:carCols[Math.random()*5|0],v:speed*.45})}
+  if(Math.random()<.03)coins.push({x:lanes[Math.random()*3|0],y:-20});
+  cars.forEach(c=>c.y+=speed-c.v);coins.forEach(c=>c.y+=speed);
+  coins=coins.filter(c=>{if(Math.abs(c.x-px)<30&&Math.abs(c.y-(H-70))<40){score+=5;beep(1500,.05);burst(c.x,c.y,'#ffd60a',8);if(score%50===0)shield=180;return false}return c.y<H+20});
+  cars=cars.filter(c=>c.y<H+60);
+  score+=speed/50;if(shield>0)shield--;
+  const hit=cars.find(c=>Math.abs(c.x-px)<34&&Math.abs(c.y-(H-70))<66);
+  if(hit){if(shield>0){burst(hit.x,hit.y,'#5ac8fa',20);cars.splice(cars.indexOf(hit),1);shield=0;beep(400,.2)}else{run=false;burst(px,H-70,'#ff9500',40);draw();beep(120,.5,'sawtooth',.2);$('#bs').textContent=best('race',score|0);overlay(x,W,H,'💥 התרסקת!','ניקוד '+(score|0)+' · שלב '+level);$('#go').textContent='שוב';return}}
+  $('#sc').textContent=score|0;$('#info').textContent='שלב '+level+(shield>0?' 🛡️':'');
+  draw();raf=requestAnimationFrame(frame)};
+ const left=()=>{lane=Math.max(0,lane-1);beep(600,.03)},right=()=>{lane=Math.min(2,lane+1);beep(600,.03)};
+ cv.addEventListener('pointerdown',e=>{const[a]=canvasPos(cv,e);a<W/2?left():right()});
+ const kd=e=>{if(e.key==='ArrowLeft')left();if(e.key==='ArrowRight')right()};addEventListener('keydown',kd);
+ $('#go').onclick=()=>{cancelAnimationFrame(raf);reset();run=true;$('#go').textContent='מחדש';frame()};
+ reset();draw();overlay(x,W,H,'מרוץ טורבו','גע בצד שמאל או ימין');
+ cleanup.push(()=>{cancelAnimationFrame(raf);removeEventListener('keydown',kd)});
+};
+
+G.brick=()=>{
+ const W=300,H=440,{cv,x}=shell('brick','שובר לבנים',W,H);
+ const cols=['#ff2d55','#ff9500','#ffd60a','#34c759','#5ac8fa','#af52de'];
+ let pw,px,ball,bricks,score=0,lives=3,level=1,raf,stuck=true,run=false;
+ const build=()=>{bricks=[];const rows=3+level;for(let r=0;r<rows;r++)for(let c=0;c<8;c++){if(level>=3&&(r+c)%5===0)continue;bricks.push({x:8+c*36,y:50+r*20,w:32,h:15,c:cols[r%6],hp:level>=4&&r<2?2:1})}};
+ const resetBall=()=>{stuck=true;ball={x:px,y:H-44,vx:0,vy:0,r:7}};
+ const start=()=>{score=0;lives=3;level=1;pw=70;px=150;build();resetBall()};
+ const launch=()=>{if(stuck){stuck=false;const s=4+level*.6;ball.vx=s*(Math.random()-.5);ball.vy=-s}};
+ const draw=()=>{const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1a1040');g.addColorStop(1,'#0b0820');x.fillStyle=g;x.fillRect(0,0,W,H);
+  bricks.forEach(b=>{rr(x,b.x,b.y,b.w,b.h,4,b.c);x.fillStyle='#fff5';x.fillRect(b.x+3,b.y+2,b.w-6,3);if(b.hp>1){x.strokeStyle='#fff';x.lineWidth=2;x.strokeRect(b.x+1,b.y+1,b.w-2,b.h-2)}});
+  const pg=x.createLinearGradient(0,H-30,0,H-18);pg.addColorStop(0,'#7cf');pg.addColorStop(1,'#08f');rr(x,px-pw/2,H-30,pw,12,6,pg);
+  x.shadowColor='#fff';x.shadowBlur=12;x.fillStyle='#fff';x.beginPath();x.arc(ball.x,ball.y,ball.r,0,7);x.fill();x.shadowBlur=0;
+  drawParts(x)};
+ const frame=()=>{if(stuck){ball.x=px}else{ball.x+=ball.vx;ball.y+=ball.vy}
+  if(ball.x<ball.r||ball.x>W-ball.r){ball.vx*=-1;ball.x=Math.max(ball.r,Math.min(W-ball.r,ball.x));beep(300,.03)}
+  if(ball.y<ball.r){ball.vy=Math.abs(ball.vy);beep(300,.03)}
+  if(ball.vy>0&&ball.y>H-32-ball.r&&ball.y<H-16&&Math.abs(ball.x-px)<pw/2+ball.r){const hit=(ball.x-px)/(pw/2),s=Math.hypot(ball.vx,ball.vy);ball.vx=s*hit*.8;ball.vy=-Math.sqrt(Math.max(1,s*s-ball.vx*ball.vx));beep(520,.05)}
+  for(const b of bricks){if(ball.x>b.x-ball.r&&ball.x<b.x+b.w+ball.r&&ball.y>b.y-ball.r&&ball.y<b.y+b.h+ball.r){const ox=Math.min(ball.x-b.x+ball.r,b.x+b.w-ball.x+ball.r),oy=Math.min(ball.y-b.y+ball.r,b.y+b.h-ball.y+ball.r);ox<oy?ball.vx*=-1:ball.vy*=-1;if(--b.hp<=0){bricks.splice(bricks.indexOf(b),1);burst(b.x+16,b.y+8,b.c);score+=10*level}else b.c='#888';beep(700+Math.random()*400,.05);break}}
+  if(ball.y>H+20){lives--;beep(150,.3,'sawtooth');if(lives<=0){run=false;draw();$('#bs').textContent=best('brick',score);overlay(x,W,H,'המשחק נגמר','ניקוד '+score+' · שלב '+level);$('#go').textContent='שוב';return}resetBall()}
+  if(!bricks.length){level++;if(level>5){run=false;draw();$('#bs').textContent=best('brick',score);overlay(x,W,H,'🏆 ניצחת את כל השלבים!','ניקוד '+score);$('#go').textContent='שוב';return}toast('שלב '+level+'!');beep(1200,.2);pw=Math.max(50,pw-5);build();resetBall()}
+  $('#sc').textContent=score;$('#info').textContent='שלב '+level+' · '+'❤️'.repeat(lives);
+  draw();raf=requestAnimationFrame(frame)};
+ const mv=e=>{px=Math.max(pw/2,Math.min(W-pw/2,canvasPos(cv,e)[0]))};
+ cv.addEventListener('pointermove',mv);cv.addEventListener('pointerdown',e=>{mv(e);if(run)launch()});
+ const kd=e=>{if(e.key==='ArrowLeft')px=Math.max(pw/2,px-24);if(e.key==='ArrowRight')px=Math.min(W-pw/2,px+24);if(e.key===' '){e.preventDefault();launch()}};addEventListener('keydown',kd);
+ $('#go').onclick=()=>{cancelAnimationFrame(raf);start();run=true;$('#go').textContent='מחדש';frame()};
+ start();draw();overlay(x,W,H,'שובר לבנים','גרור את המחבט, גע כדי לשגר');
+ cleanup.push(()=>{cancelAnimationFrame(raf);removeEventListener('keydown',kd)});
+};
+
+G.runner=()=>{
+ const W=320,H=300,{cv,x}=shell('runner','קופצן',W,H);
+ let fox,obs,score,speed,raf,run=false,t=0,clouds=[];
+ const GY=H-50;
+ const reset=()=>{fox={y:GY,vy:0,jumps:0};obs=[];score=0;speed=2.8;t=0;clouds=[0,1,2,3].map(i=>({x:i*90,y:30+Math.random()*60}))};
+ const jump=()=>{if(!run)return;if(fox.jumps<2){fox.vy=fox.jumps?-7.5:-9.5;fox.jumps++;beep(fox.jumps>1?900:650,.08,'triangle')}};
+ const drawFox=(fx,fy)=>{x.save();x.translate(fx,fy);const leg=fox.y<GY?0:Math.sin(t*.4)*5;
+  x.fillStyle='#e8590c';x.beginPath();x.ellipse(0,-20,18,13,0,0,7);x.fill();
+  x.beginPath();x.moveTo(-16,-24);x.quadraticCurveTo(-36,-34,-34,-14);x.quadraticCurveTo(-26,-14,-16,-16);x.fill();x.fillStyle='#fff';x.beginPath();x.arc(-33,-16,4,0,7);x.fill();
+  x.fillStyle='#e8590c';x.beginPath();x.arc(16,-32,11,0,7);x.fill();x.beginPath();x.moveTo(10,-40);x.lineTo(13,-52);x.lineTo(19,-42);x.fill();x.beginPath();x.moveTo(18,-41);x.lineTo(24,-51);x.lineTo(26,-38);x.fill();
+  x.fillStyle='#fff';x.beginPath();x.ellipse(22,-28,7,5,0,0,7);x.fill();x.fillStyle='#111';x.beginPath();x.arc(19,-34,2.2,0,7);x.arc(29,-29,2,0,7);x.fill();
+  x.fillStyle='#7a2e05';x.fillRect(-10,-9,5,9+leg);x.fillRect(6,-9,5,9-leg);x.restore()};
+ const draw=()=>{const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#5ac8fa');g.addColorStop(1,'#ffe5b4');x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.fillStyle='#fff9';clouds.forEach(c=>{x.beginPath();x.arc(c.x,c.y,14,0,7);x.arc(c.x+16,c.y-6,17,0,7);x.arc(c.x+32,c.y,13,0,7);x.fill()});
+  x.fillStyle='#9bd77a';x.beginPath();x.moveTo(0,GY);for(let i=0;i<=W;i+=20)x.lineTo(i,GY-30-Math.sin((i+t*speed*.3)/50)*18);x.lineTo(W,GY);x.fill();
+  x.fillStyle='#6ab04c';x.fillRect(0,GY,W,H-GY);x.fillStyle='#4e8a35';for(let i=-(t*speed%30);i<W;i+=30)x.fillRect(i,GY+8,14,4);
+  obs.forEach(o=>{if(o.bird){x.fillStyle='#5e5ce6';x.beginPath();x.ellipse(o.x,o.y,14,8,0,0,7);x.fill();x.beginPath();x.moveTo(o.x-4,o.y);x.lineTo(o.x+4,o.y+(t%20<10?-16:12));x.lineTo(o.x+10,o.y);x.fill();x.fillStyle='#ff9500';x.beginPath();x.moveTo(o.x-14,o.y);x.lineTo(o.x-22,o.y+3);x.lineTo(o.x-13,o.y+4);x.fill()}
+   else{rr(x,o.x,GY-o.h,o.w,o.h,5,'#2d6a4f');x.fillStyle='#1b4332';for(let k=8;k<o.h;k+=12)x.fillRect(o.x+3,GY-o.h+k,o.w-6,2)}});
+  drawFox(70,fox.y);drawParts(x)};
+ const frame=()=>{t++;speed=Math.min(7,speed+.0008);fox.vy+=.5;fox.y+=fox.vy;if(fox.y>=GY){fox.y=GY;fox.vy=0;fox.jumps=0}
+  clouds.forEach(c=>{c.x-=speed*.2;if(c.x<-60)c.x=W+20});
+  const last=obs[obs.length-1];if(!last||last.x<W-(170+Math.random()*170)){const bird=score>250&&Math.random()<.3;obs.push(bird?{bird:1,x:W+30,y:GY-50-Math.random()*40,w:28,h:16}:{x:W+10,w:18+Math.random()*16,h:26+Math.random()*30})}
+  obs.forEach(o=>o.x-=speed*(o.bird?1.25:1));obs=obs.filter(o=>o.x>-40);
+  score+=speed/12;
+  const fx=70,fy=fox.y-22;const dead=obs.some(o=>o.bird?Math.abs(o.x-fx)<24&&Math.abs(o.y-fy)<18:fx+16>o.x&&fx-16<o.x+o.w&&fox.y>GY-o.h+4);
+  if(dead){run=false;burst(fx,fy,'#e8590c',30);draw();beep(140,.5,'sawtooth',.2);$('#bs').textContent=best('runner',score|0);overlay(x,W,H,'אאוץ׳! 🦊','ניקוד '+(score|0));$('#go').textContent='שוב';return}
+  if((score|0)%100===0&&score>1)beep(1400,.05);
+  $('#sc').textContent=score|0;$('#info').textContent='מהירות '+speed.toFixed(1);
+  draw();raf=requestAnimationFrame(frame)};
+ cv.addEventListener('pointerdown',jump);
+ const kd=e=>{if(e.key===' '||e.key==='ArrowUp'){e.preventDefault();jump()}};addEventListener('keydown',kd);
+ $('#go').onclick=()=>{cancelAnimationFrame(raf);reset();run=true;$('#go').textContent='מחדש';frame()};
+ reset();draw();overlay(x,W,H,'קופצן','גע במסך כדי לקפוץ, פעמיים לקפיצה כפולה');
+ cleanup.push(()=>{cancelAnimationFrame(raf);removeEventListener('keydown',kd)});
+};
+
+G.memory=()=>{
+ const icons=['🐶','🐱','🦁','🐸','🐵','🦄','🐙','🦋','🍕','🚀','⚽','🎸','🍩','🌈'];
+ const levels=[[3,4],[4,4],[4,5]];
+ let lv=0,cards,open1=[],moves,found,sec,tm,lock=false,total=store.get('best_memory',0);
+ view(gameBar('זיכרון')+`<div class="gamebox"><div class="score"><span>שלב <b id="ml">1</b></span><span>מהלכים: <b id="mm">0</b></span><span>זמן: <b id="mt">0</b></span></div><div id="mg" style="display:grid;gap:8px;direction:ltr;perspective:600px"></div><button class="pill" id="go">ערבב מחדש</button><p class="note">שיא: <b id="bs">${total}</b> נקודות</p></div>`);
+ const deal=()=>{clearInterval(tm);const[r,c]=levels[lv],n=r*c/2;const pick=icons.slice().sort(()=>Math.random()-.5).slice(0,n);cards=[...pick,...pick].sort(()=>Math.random()-.5).map(e=>({e,up:false,done:false}));open1=[];moves=0;found=0;sec=0;
+  const sz=`min(${c===5?62:72}px,${(84/c).toFixed(1)}vw)`;const g=$('#mg');g.style.gridTemplateColumns=`repeat(${c},${sz})`;
+  g.innerHTML=cards.map((k,i)=>`<button data-m="${i}" aria-label="קלף" style="width:${sz};height:calc(${sz} * 1.2);border-radius:12px;font-size:32px;transition:transform .3s,background .3s;background:linear-gradient(135deg,#11998e,#38ef7d);box-shadow:0 3px 8px #0003"></button>`).join('');
+  $('#ml').textContent=lv+1;$('#mm').textContent=0;$('#mt').textContent=0;tm=setInterval(()=>{sec++;const e=$('#mt');if(e)e.textContent=sec},1000)};
+ const show=(i,up)=>{const b=document.querySelector(`[data-m="${i}"]`);b.style.transform=up?'rotateY(180deg)':'';setTimeout(()=>{b.textContent=up?cards[i].e:'';b.style.background=up?'#fff':'linear-gradient(135deg,#11998e,#38ef7d)';b.style.transform=up?'rotateY(360deg)':''},150)};
+ $('#mg').onclick=e=>{const b=e.target.closest('[data-m]');if(!b||lock)return;const i=+b.dataset.m,k=cards[i];if(k.up||k.done)return;k.up=true;show(i,true);beep(600,.04);open1.push(i);
+  if(open1.length===2){moves++;$('#mm').textContent=moves;const[a,c]=open1;open1=[];
+   if(cards[a].e===cards[c].e){cards[a].done=cards[c].done=true;found++;setTimeout(()=>{beep(1000,.08);beep(1300,.1)},150);
+    if(found===cards.length/2){clearInterval(tm);const pts=Math.max(10,(lv+1)*200-moves*5-sec);total=best('memory',pts);$('#bs').textContent=total;setTimeout(()=>{if(lv<levels.length-1){toast('מעולה! '+pts+' נקודות. שלב הבא');lv++;deal()}else{toast('🏆 סיימת את כל השלבים! '+pts+' נקודות');lv=0}},900)}}
+   else{lock=true;setTimeout(()=>{cards[a].up=cards[c].up=false;show(a,false);show(c,false);lock=false},800)}}};
+ $('#go').onclick=deal;deal();
+ cleanup.push(()=>clearInterval(tm));
+};
+
+/* FRIENDS (live room) */
+let room=null,roomMsgs=[],peers=[],myMsgs=store.get('mymsgs',[]);
+const myId=store.get('pid',null)||(()=>{const i=Math.random().toString(36).slice(2,10);store.set('pid',i);return i})();
+let myCall=null,inCall=null,seenRing=0,lastEmo=0;
+const pushPresence=()=>{if(room)try{room.presence({name:me||'אורח',id:myId,msgs:myMsgs.slice(-25),call:myCall})}catch{}};
+const pst=p=>p&&(p.state||p.presence||p.data||p);
+const others=()=>{const m=new Map();peers.forEach(p=>{const s=pst(p);if(s&&typeof s.id==='string'&&s.id!==myId&&!p.you&&!p.self)m.set(s.id,{id:s.id,name:String(s.name||'חבר').slice(0,20),call:s.call&&typeof s.call==='object'?s.call:null,msgs:Array.isArray(s.msgs)?s.msgs:[]})});return[...m.values()]};
+const sendMsg=m=>{m.at=Date.now();myMsgs.push(m);myMsgs=myMsgs.slice(-25);store.set('mymsgs',myMsgs);pushPresence()};
+const callFriend=f=>{if(!room)return toast('צריך לפתוח את הקישור ב-Claude');myCall={to:f.id,state:'ring',at:Date.now()};inCall={id:f.id,name:f.name,state:'ring'};pushPresence();friendCallView()};
+const hangup=(silent)=>{myCall=null;pushPresence();inCall=null;if(!silent)toast('השיחה הסתיימה');beep(300,.25);goHome()};
+const checkCalls=()=>{const os=others();
+ if(inCall){const o=os.find(f=>f.id===inCall.id);const oc=o&&o.call&&o.call.to===myId?o.call:null;
+  if(inCall.state==='ring'&&oc&&oc.state==='ans'){inCall.state='live';inCall.t0=Date.now();myCall.state='ans';pushPresence();beep(990,.1);friendCallView()}
+  else if(inCall.state==='live'&&!oc){toast((o?o.name:'החבר')+' ניתק/ה');hangup(true)}
+  else if(inCall.state==='ring'&&o&&o.call&&o.call.state==='no'&&o.call.to===myId){toast(o.name+' לא יכול/ה לענות');hangup(true)}
+  else if(inCall.state==='ring'&&!o){toast('החבר יצא');hangup(true)}
+  if(inCall&&oc&&oc.emoAt>lastEmo&&typeof oc.emo==='string'){lastEmo=oc.emoAt;floatEmo(oc.emo.slice(0,4))}
+  if(inCall&&cur==='fcall')updCallMsgs(o);return}
+ const ring=os.find(f=>f.call&&f.call.to===myId&&f.call.state==='ring'&&f.call.at!==seenRing);
+ if(ring){seenRing=ring.call.at;inCall={id:ring.id,name:ring.name,state:'incoming'};incomingView()}};
+let ringTimer=null;
+const incomingView=()=>{cur='fcall';const v=view(`<span class="av" style="background:#36a3dc">${esc(inCall.name[0])}</span><h3>${esc(inCall.name)}</h3><p>שיחה נכנסת מחבר...</p><div style="margin-top:auto;display:flex;gap:70px;margin-bottom:60px"><div style="text-align:center"><button class="end" id="dec" aria-label="דחה" style="margin:0 0 6px">${I.call}</button>דחה</div><div style="text-align:center"><button class="end" id="acc" aria-label="ענה" style="background:#34c759;margin:0 0 6px"><svg viewBox="0 0 24 24" style="rotate:0deg">${I.call.slice(I.call.indexOf('<path'),I.call.indexOf('</svg>'))}</svg></button>ענה</div></div>`,'call black');
+ $('#island').classList.add('big');let n=0;ringTimer=setInterval(()=>{beep(n++%2?660:880,.25,'sine',.12);if(n>40){clearInterval(ringTimer);if(inCall&&inCall.state==='incoming'){inCall=null;goHome();toast('שיחה שלא נענתה')}}},500);cleanup.push(()=>clearInterval(ringTimer));
+ $('#acc').onclick=()=>{inCall.state='live';inCall.t0=Date.now();myCall={to:inCall.id,state:'ans',at:Date.now()};pushPresence();friendCallView()};
+ $('#dec').onclick=()=>{myCall={to:inCall.id,state:'no',at:Date.now()};pushPresence();setTimeout(()=>{myCall=null;pushPresence()},4000);inCall=null;goHome()}};
+const floatEmo=e=>{const s=$('#screen'),d=document.createElement('div');d.textContent=e;d.style.cssText=`position:absolute;bottom:160px;left:${20+Math.random()*60}%;font-size:56px;z-index:90;transition:transform 2s ease-out,opacity 2s;pointer-events:none`;s.append(d);requestAnimationFrame(()=>{d.style.transform='translateY(-380px) scale(1.4)';d.style.opacity=0});setTimeout(()=>d.remove(),2100);beep(1200,.06)};
+const updCallMsgs=o=>{const box=$('#cm');if(!box)return;const mine=myMsgs.slice(-4).map(m=>({...m,me:1})),theirs=(o?o.msgs:[]).slice(-4).filter(m=>typeof m.t==='string');box.innerHTML=[...mine,...theirs].filter(m=>m.t&&m.at>(inCall.t0||0)-1000).sort((a,b)=>a.at-b.at).slice(-4).map(m=>`<div class="msg ${m.me?'me':''}" style="align-self:${m.me?'flex-start':'flex-end'}">${esc(m.t)}</div>`).join('')};
+const friendCallView=()=>{cur='fcall';const live=inCall.state==='live';
+ const v=view(`<span class="av" style="background:#36a3dc">${esc(inCall.name[0])}</span><h3>${esc(inCall.name)}</h3><p id="fst">${live?'00:00':'מצלצל...'}</p>
+ <div id="cm" style="display:flex;flex-direction:column;gap:6px;width:100%;padding:0 16px;flex:1;justify-content:flex-end;color:#000"></div>
+ ${live?`<div class="btnrow" style="margin:10px 0">${['😂','❤️','👍','😮','🔥','👋'].map(e=>`<button data-emo="${e}" style="font-size:30px;width:48px;height:48px;border-radius:50%;background:#ffffff22">${e}</button>`).join('')}</div><form id="cmf" style="display:flex;gap:8px;width:100%;padding:0 16px"><input id="cmi" maxlength="120" placeholder="תגיד משהו..." autocomplete="off" style="flex:1;border:0;border-radius:20px;padding:8px 14px"><button class="send">↑</button></form>`:''}
+ <button class="end" id="fend" aria-label="נתק" style="margin-top:14px">${I.call}</button>`,'call black');
+ $('#island').classList.add('big');
+ let rn=0;const rt=live?null:setInterval(()=>{beep(440,.4,'sine',.08);if(++rn>30){clearInterval(rt);toast('אין מענה');hangup(true)}},1500);
+ const tm=live?setInterval(()=>{const s=(Date.now()-inCall.t0)/1000|0,e=$('#fst');if(e)e.textContent=String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},1000):null;
+ cleanup.push(()=>{clearInterval(rt);clearInterval(tm)});
+ $('#fend').onclick=()=>hangup();
+ v.querySelectorAll('[data-emo]').forEach(b=>b.onclick=()=>{myCall.emo=b.dataset.emo;myCall.emoAt=Date.now();pushPresence();floatEmo(b.dataset.emo)});
+ const f=$('#cmf');if(f)f.onsubmit=e=>{e.preventDefault();const i=$('#cmi'),t=i.value.trim();if(!t)return;i.value='';sendMsg({t});updCallMsgs(others().find(o=>o.id===inCall.id))};
+ if(live)updCallMsgs(others().find(o=>o.id===inCall.id))};
+const collect=()=>{const all=[];peers.forEach(p=>{const s=p.state||p.presence||p.data||p;if(!s||!Array.isArray(s.msgs))return;const mine=s.id===myId||p.you||p.self;s.msgs.forEach(m=>{if(m&&typeof m.t==='string'||m&&typeof m.img==='string')all.push({...m,who:String(s.name||'חבר').slice(0,20),me:mine})})});
+ if(!peers.some(p=>{const s=p.state||p.presence||p.data||p;return s&&s.id===myId}))myMsgs.forEach(m=>all.push({...m,who:me,me:true}));
+ const seen=new Set();return all.filter(m=>{const k=m.who+m.at+(m.t||'').slice(0,20);if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>a.at-b.at).slice(-80)};
+let lastCount=0;
+const onPeers=ps=>{peers=Array.isArray(ps)?ps:Object.values(ps||{});try{checkCalls()}catch(e){}const msgs=collect();if(cur==='friends')drawRoom();else if(msgs.length>lastCount&&lastCount&&cur!=='fcall'){const l=msgs[msgs.length-1];if(!l.me)notify({n:l.who,c:'#36a3dc'},l.img?'📷 תמונה':l.t)}lastCount=msgs.length};
+(async()=>{try{room=await window.claude?.use?.('room');if(room){room.onPeers(onPeers);pushPresence();if(cur==='friends')drawRoom()}}catch{room=null}})();
+const drawRoom=()=>{const bw=$('#rw');if(!bw)return;const msgs=collect();lastCount=msgs.length;
+ const names=[...new Set(peers.map(p=>{const s=p.state||p.presence||p.data||p;return s&&s.name}).filter(Boolean))];
+ const os=others();$('#rp').innerHTML=room?`<span class="live"></span>מחוברים עכשיו: ${os.length?'':'רק אתה. שלח את הקישור לחברים!'}<span style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${os.map(f=>`<button data-fc="${esc(f.id)}" style="background:#34c759;color:#fff;border-radius:16px;padding:6px 12px;min-height:36px">📞 ${esc(f.name)}</button>`).join('')}</span>`:'הצ׳אט החי עובד כשפותחים את הקישור ב-Claude. שתף את הקישור עם חברים!';
+ bw.innerHTML=msgs.length?msgs.map(m=>bubble(m,m.me?'':m.who)).join(''):'<p class="empty">עוד אין הודעות. תגיד שלום! 👋</p>';const b=$('#rb');b.scrollTop=b.scrollHeight};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-fc]');if(!b)return;const f=others().find(o=>o.id===b.dataset.fc);if(f)callFriend(f)});
+A.friends=()=>{
+ if(!me){view(backBar('חברים')+`<div class="body"><h3 style="font-size:24px">איך קוראים לך?</h3><p class="note">השם יופיע לחברים שלך בצ׳אט.</p><form class="namebox" id="nf"><input id="nm" maxlength="20" placeholder="השם שלך" autocomplete="off"><button class="pill">יאללה</button></form></div>`);$('#nf').onsubmit=e=>{e.preventDefault();const n=$('#nm').value.trim();if(!n)return;me=n;store.set('me',me);pushPresence();A.friends()};return}
+ view(`<div class="bar"><button class="back" data-open="home">‹ בית</button><h2>צ׳אט חברים</h2><button class="back" data-open="share">הזמן</button></div><p class="note" id="rp" style="padding:0 14px;margin:0 0 6px"></p><div class="body" id="rb" style="padding:0"><div class="bubble-wrap" id="rw"></div></div><form class="compose" id="rf"><button type="button" class="send" id="rph" style="background:#e9e9ee;color:#000" aria-label="שלח תמונה">📷</button><input id="ri" placeholder="כתוב לכולם..." maxlength="300" autocomplete="off"><button class="send" aria-label="שלח">↑</button></form>`);
+ drawRoom();
+ const sendM=m=>{sendMsg(m);drawRoom();beep(700,.06)};
+ $('#rf').onsubmit=e=>{e.preventDefault();const i=$('#ri');const t=i.value.trim();if(!t)return;i.value='';sendM({t})};
+ $('#rph').onclick=()=>{if(!photos.length){toast('אין תמונות. צלם קודם!');return}const img=new Image();img.onload=()=>{const cv=document.createElement('canvas'),s=Math.min(1,240/Math.max(img.width,img.height));cv.width=img.width*s;cv.height=img.height*s;cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);myMsgs=myMsgs.filter(m=>!m.img);sendM({img:cv.toDataURL('image/jpeg',.6)})};img.src=photos[0]};
+};
+
+/* SHARE */
+A.share=()=>{
+ let url=location.href;try{if(window.top!==window&&document.referrer)url=document.referrer}catch{}
+ view(backBar('שיתוף')+`<div class="share"><div style="font-size:64px">📲</div><h3 style="font-size:24px;margin:8px 0">שלח את הטלפון לחברים</h3><p class="note">חברים שיפתחו את הקישור יוכלו לשחק, ולדבר איתך בזמן אמת באפליקציית <b>חברים</b>.</p><div class="url" id="u"></div><div class="btnrow"><button class="pill" id="cp">העתק קישור</button><a class="pill gray" id="wa" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">שלח בוואטסאפ</a></div><p class="note" style="margin-top:18px">טיפ: אם הקישור כאן לא נכון, השתמש בכפתור "Share" של הדף ב-Claude כדי לקבל קישור לשיתוף.</p></div>`);
+ $('#u').textContent=url;
+ $('#wa').href='https://wa.me/?text='+encodeURIComponent('בוא לשחק איתי בסימולטור האייפון! '+url);
+ $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(url);toast('הקישור הועתק ✓')}catch{toast('סמן את הקישור והעתק ידנית')}};
+};
+
+/* CALC */
+A.calc=()=>{
+ let s='0',acc=null,op=null,fresh=true;
+ view(`<div class="bar"><button class="back" data-open="home" style="color:#ff9f0a">‹ בית</button><span></span><span></span></div><div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;padding:0 18px 40px;direction:ltr"><div id="cd" style="font-size:72px;text-align:right;font-weight:300;overflow:hidden">0</div><div id="ck" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px"></div></div>`,'black');
+ const keys=[['AC','#a5a5a5'],['±','#a5a5a5'],['%','#a5a5a5'],['÷','#ff9f0a'],['7'],['8'],['9'],['×','#ff9f0a'],['4'],['5'],['6'],['−','#ff9f0a'],['1'],['2'],['3'],['+','#ff9f0a'],['0'],['.'],['⌫'],['=','#ff9f0a']];
+ $('#ck').innerHTML=keys.map(([k,c])=>`<button data-k="${k}" style="aspect-ratio:1;border-radius:50%;font-size:30px;background:${c||'#333'};color:${c==='#a5a5a5'?'#000':'#fff'}">${k}</button>`).join('');
+ const calc=(a,b,o)=>o==='+'?a+b:o==='−'?a-b:o==='×'?a*b:o==='÷'?(b?a/b:NaN):b;
+ const show=()=>{const n=parseFloat(s);$('#cd').textContent=isNaN(n)?'שגיאה':s.length>9?(+n.toPrecision(8)).toString():s};
+ $('#ck').onclick=e=>{const k=e.target.closest('[data-k]')?.dataset.k;if(!k)return;beep(800,.03);
+  if(/\d/.test(k)){s=fresh||s==='0'?k:s+k;fresh=false}
+  else if(k==='.'){if(fresh){s='0.';fresh=false}else if(!s.includes('.'))s+='.'}
+  else if(k==='AC'){s='0';acc=null;op=null;fresh=true}
+  else if(k==='±')s=String(-parseFloat(s));
+  else if(k==='%')s=String(parseFloat(s)/100);
+  else if(k==='⌫'){s=s.length>1?s.slice(0,-1):'0'}
+  else if(k==='='){if(op!==null){s=String(calc(acc,parseFloat(s),op));op=null;acc=null;fresh=true}}
+  else{if(op!==null&&!fresh)s=String(calc(acc,parseFloat(s),op));acc=parseFloat(s);op=k;fresh=true}
+  show()};
+};
+
+/* CLOCK / stopwatch */
+A.clock=()=>{
+ let t0=0,acc=0,run=false,raf;
+ view(backBar('סטופר')+`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px"><div id="sw" style="font-size:64px;font-variant-numeric:tabular-nums;direction:ltr;font-weight:300">00:00.00</div><div class="btnrow"><button class="pill gray" id="sr" style="width:90px;height:90px;border-radius:50%">איפוס</button><button class="pill" id="ss" style="width:90px;height:90px;border-radius:50%;background:#34c759">התחל</button></div></div>`,'black');
+ const fmt=ms=>String(ms/60000|0).padStart(2,'0')+':'+String((ms/1000|0)%60).padStart(2,'0')+'.'+String((ms/10|0)%100).padStart(2,'0');
+ const loop=()=>{$('#sw').textContent=fmt(acc+(run?performance.now()-t0:0));raf=requestAnimationFrame(loop)};loop();
+ $('#ss').onclick=e=>{if(run){acc+=performance.now()-t0;run=false;e.target.textContent='התחל';e.target.style.background='#34c759'}else{t0=performance.now();run=true;e.target.textContent='עצור';e.target.style.background='#ff3b30'}};
+ $('#sr').onclick=()=>{acc=0;t0=performance.now()};
+ cleanup.push(()=>cancelAnimationFrame(raf));
+};
+
+/* ===== REAL CALLS + MESSAGES (when opened in Chrome, outside Claude) ===== */
+const WEB=/^https?:$/.test(location.protocol)&&!/claude/i.test(location.hostname);
+let peer=null,peerReady=false,rc=null;const conns={};
+const myNum=store.get('num',null)||(()=>{const n=String(100000+Math.random()*900000|0);store.set('num',n);return n})();
+const PID=n=>'zst-iphone-sim-'+n;
+const loadPeer=()=>new Promise((ok,no)=>{if(window.Peer)return ok();const tryU=us=>{if(!us.length)return no();const sc=document.createElement('script');sc.src=us[0];sc.onload=ok;sc.onerror=()=>{sc.remove();tryU(us.slice(1))};document.head.append(sc)};tryU(['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'])});
+const startPeer=async()=>{try{await loadPeer()}catch{toast('אין חיבור לרשת השיחות');return}
+ peer=new Peer(PID(myNum));
+ peer.on('open',()=>{peerReady=true;updNet();flushAll()});
+ peer.on('disconnected',()=>{peerReady=false;updNet();setTimeout(()=>{try{peer.reconnect()}catch{}},2000)});
+ peer.on('error',e=>{if(e.type==='peer-unavailable'){const id=String(e.message||'');if(rc&&rc.out&&rc.state==='ring'&&id.includes(PID(rc.num)))endReal(true,'החבר לא מחובר כרגע. הוא צריך לפתוח את האתר')}else if(e.type==='unavailable-id')toast('הטלפון כבר פתוח בחלון אחר');updNet()});
+ peer.on('call',c=>{if(rc){c.close();return}incomingReal(c)});
+ peer.on('connection',c=>{const num=String((c.metadata||{}).num||'');if(!/^\d{6}$/.test(num)){c.close();return}setupConn(c,num);c.on('open',()=>flush(num))})};
+const updNet=()=>{const e=$('#netst');if(e)e.innerHTML=peerReady?'<span class="live"></span>מחובר. אפשר לקבל שיחות והודעות':'⏳ מתחבר לרשת...'};
+const setupConn=(c,num)=>{const old=conns[num];conns[num]=c;c.on('data',m=>onData(num,m));c.on('close',()=>{if(conns[num]===c)delete conns[num]});c.on('error',()=>{if(conns[num]===c)delete conns[num]})};
+const getConn=num=>new Promise((ok,no)=>{const ex=conns[num];if(ex&&ex.open)return ok(ex);if(!peer||!peerReady)return no();
+ const c=peer.connect(PID(num),{reliable:true,metadata:{num:myNum,name:me||''}});setupConn(c,num);const to=setTimeout(()=>no(),9000);c.on('open',()=>{clearTimeout(to);ok(c)})});
+const sendCtl=(num,m)=>getConn(num).then(c=>c.send(m)).catch(()=>{});
+const knowSender=(num,name)=>{if(!pByNum(num)){people.push({n:(typeof name==='string'&&name.trim()?name.trim().slice(0,20):'חבר '+num.slice(-3)),num});savePeople()}};
+const onData=(num,m)=>{if(!m||typeof m!=='object')return;
+ if(m.type==='msg'){knowSender(num,m.name);const t=chats[num]=chats[num]||[];if(typeof m.id==='string'&&!t.some(x=>x.id===m.id)){const x={id:m.id.slice(0,20),at:+m.at||Date.now()};if(typeof m.t==='string')x.t=m.t.slice(0,1000);if(typeof m.img==='string'&&m.img.startsWith('data:image/'))x.img=m.img;if(typeof m.audio==='string'&&m.audio.startsWith('data:audio/'))x.audio=m.audio;t.push(x);chats[num]=t.slice(-150);saveChats();
+   if(cur==='thread'&&openNum===num){threadRedraw();beep(1000,.08)}else{unread++;setBadge();const c={n:nameOf(num),c:colorOf(num)};notify(c,x.audio?'🎤 הודעה קולית':x.img?'📷 תמונה':x.t);$('#notif').onclick=()=>{$('#notif').classList.remove('show');openThread(num)}}}
+  sendCtl(num,{type:'ack',id:m.id});return}
+ if(m.type==='ack'){const x=(chats[num]||[]).find(x=>x.id===m.id&&x.me);if(x&&x.st!=='ok'){x.st='ok';saveChats();if(openNum===num)threadRedraw()}return}
+ if(!rc||rc.num!==num)return;
+ if(m.type==='bye')endReal(true,nameOf(num)+' ניתק/ה');
+ if(m.type==='decline')endReal(true,nameOf(num)+' לא יכול/ה לענות');
+ if(m.type==='emo'&&typeof m.e==='string')floatEmo(m.e.slice(0,4))};
+const sendChat=(num,m)=>{m.id=Math.random().toString(36).slice(2,12);m.at=Date.now();m.me=1;m.st=WEB?'wait':'';const t=chats[num]=chats[num]||[];t.push(m);chats[num]=t.slice(-150);saveChats();threadRedraw();if(WEB)flush(num);else toast('נשמר בטלפון. לחברים שולחים דרך אפליקציית חברים')};
+const flush=num=>{const pend=(chats[num]||[]).filter(x=>x.me&&x.st==='wait');if(!pend.length||!peerReady)return;getConn(num).then(c=>pend.forEach(x=>c.send({type:'msg',id:x.id,at:x.at,t:x.t,img:x.img,audio:x.audio,name:me||''}))).catch(()=>{})};
+const flushAll=()=>Object.keys(chats).forEach(flush);
+const media=async video=>{try{return await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:video?{facingMode:'user',width:{ideal:640}}:false})}catch(e){if(video){try{const a=await navigator.mediaDevices.getUserMedia({audio:true});toast('אין מצלמה, ממשיך בקול');return a}catch{}}toast('צריך לאשר מיקרופון ומצלמה בדפדפן');return null}};
+const realCall=async(num,video)=>{if(!peer||!peerReady){toast('עדיין מתחבר לרשת, נסה שוב עוד רגע');return}if(num===myNum)return toast('זה המספר שלך 🙂');
+ const st=await media(video);if(!st)return;
+ const c=peer.call(PID(num),st,{metadata:{name:me||'',video:!!video,num:myNum}});
+ rc={c,st,out:true,video:!!video,name:nameOf(num),num,state:'ring'};
+ wire(c);realView();rc.ringT=setTimeout(()=>{if(rc&&rc.state==='ring')endReal(false,'אין מענה')},45000)};
+const wire=c=>{c.on('stream',rs=>{if(!rc||rc.state==='live')return;rc.rs=rs;rc.state='live';rc.t0=Date.now();clearTimeout(rc.ringT);beep(990,.1);realView()});c.on('close',()=>endReal(true,'השיחה הסתיימה'));c.on('error',()=>endReal(true,'השיחה נותקה'));
+ const pc=c.peerConnection;if(pc)pc.addEventListener('iceconnectionstatechange',()=>{if(rc&&pc.iceConnectionState==='failed')endReal(true,'החיבור נכשל. נסו רשת אחרת')})};
+const incomingReal=c=>{const md=c.metadata||{};const num=/^\d{6}$/.test(String(md.num))?String(md.num):'';if(num)knowSender(num,md.name);
+ rc={c,in:true,video:!!md.video,name:num?nameOf(num):'חבר',num,state:'incoming'};cur='fcall';
+ view(`${avatar(rc.name,num)}<h3>${esc(rc.name)}</h3><p>${rc.video?'שיחת פייסטיים נכנסת 📹':'שיחה נכנסת 📞'}</p><div style="margin-top:auto;display:flex;gap:70px;margin-bottom:60px"><div style="text-align:center"><button class="end" id="dec" aria-label="דחה" style="margin:0 0 6px">${I.call}</button>דחה</div><div style="text-align:center"><button class="end" id="acc" aria-label="ענה" style="background:#34c759;margin:0 0 6px">${I.call.replace('<svg','<svg style="rotate:0deg"')}</button>ענה</div></div>`,'call black');
+ $('#island').classList.add('big');let n=0;const rt=setInterval(()=>{beep(n++%2?660:880,.25,'sine',.15);if(navigator.vibrate&&n%2)navigator.vibrate(300)},600);cleanup.push(()=>clearInterval(rt));
+ $('#acc').onclick=async()=>{clearInterval(rt);const st=await media(rc.video);if(!st){endReal(false);return}rc.st=st;wire(c);c.answer(st)};
+ $('#dec').onclick=()=>{if(num)sendCtl(num,{type:'decline'});const r=rc;rc=null;setTimeout(()=>{try{r.c.close()}catch{}},300);goHome()};
+ c.on('close',()=>{if(rc&&rc.c===c&&rc.state==='incoming'){rc=null;goHome();toast('שיחה שלא נענתה')}})};
+const endReal=(remote,msg)=>{if(!rc)return;const r=rc;rc=null;clearTimeout(r.ringT);if(!remote&&r.num)sendCtl(r.num,{type:'bye'});
+ setTimeout(()=>{try{r.c.close()}catch{}},400);r.st&&r.st.getTracks().forEach(t=>t.stop());
+ if(r.num){recents.unshift({id:'',num:r.num,video:r.video,t:new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})});recents=recents.slice(0,30);store.set('recents',recents)}
+ beep(300,.25);goHome();toast(msg||'השיחה הסתיימה')};
+const realView=()=>{cur='fcall';const live=rc.state==='live',vid=rc.video;
+ const v=view(`${vid?`<video id="rv" autoplay playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#111"></video><div class="pip" style="z-index:3"><video id="lv" autoplay playsinline muted></video></div>`:`<audio id="ra" autoplay></audio>${avatar(rc.name,rc.num)}`}
+ <div style="position:relative;z-index:4;text-align:center;${vid?'text-shadow:0 1px 6px #000;margin-top:180px':''}"><h3>${esc(rc.name)}</h3><p id="fst">${live?'00:00':'מצלצל...'}</p></div>
+ <div style="margin-top:auto;position:relative;z-index:4;display:flex;flex-direction:column;align-items:center;gap:14px;padding-bottom:30px">
+ ${live?`<div class="btnrow">${['😂','❤️','👍','😮','🔥','👋'].map(e=>`<button data-emo="${e}" style="font-size:28px;width:46px;height:46px;border-radius:50%;background:#ffffff33">${e}</button>`).join('')}</div>`:''}
+ <div style="display:flex;gap:22px"><button id="rmu" class="round" style="width:64px;height:64px;background:#ffffff33" aria-label="השתק">${I.mute.replace('<svg','<svg width="26" fill="#fff"')}</button>${vid?`<button id="rcam" class="round" style="width:64px;height:64px;background:#ffffff33;font-size:24px" aria-label="מצלמה">📷</button>`:''}<button class="end" id="rend" aria-label="נתק" style="margin:0;width:64px;height:64px">${I.call}</button></div></div>`,'call black');
+ $('#island').classList.add('big');
+ if(vid){$('#lv').srcObject=rc.st;if(live){$('#rv').srcObject=rc.rs;$('#rv').play().catch(()=>{})}else{$('#rv').srcObject=rc.st;$('#rv').muted=true;$('#rv').style.transform='scaleX(-1)'}}
+ else if(live){$('#ra').srcObject=rc.rs;$('#ra').play().catch(()=>{})}
+ if(live){const tm=setInterval(()=>{if(!rc)return;const s=(Date.now()-rc.t0)/1000|0,e=$('#fst');if(e)e.textContent=String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},1000);cleanup.push(()=>clearInterval(tm))}
+ else{const rt=setInterval(()=>beep(440,.4,'sine',.08),1500);cleanup.push(()=>clearInterval(rt))}
+ $('#rend').onclick=()=>endReal(false);
+ $('#rmu').onclick=e=>{const t=rc.st&&rc.st.getAudioTracks()[0];if(!t)return;t.enabled=!t.enabled;e.currentTarget.style.background=t.enabled?'#ffffff33':'#fff';toast(t.enabled?'המיקרופון פועל':'מושתק')};
+ const cb=$('#rcam');if(cb)cb.onclick=e=>{const t=rc.st&&rc.st.getVideoTracks()[0];if(!t)return;t.enabled=!t.enabled;e.currentTarget.style.background=t.enabled?'#ffffff33':'#fff';toast(t.enabled?'המצלמה פועלת':'המצלמה כבויה')};
+ v.querySelectorAll('[data-emo]').forEach(b=>b.onclick=()=>{sendCtl(rc.num,{type:'emo',e:b.dataset.emo});floatEmo(b.dataset.emo)})};
+const inviteURL=()=>location.origin+location.pathname+'?call='+myNum;
+if(WEB){
+ startPeer();setInterval(()=>{if(peerReady)flushAll()},20000);
+ A.friends=()=>{
+  if(!me){view(backBar('המספר שלי')+`<div class="body"><h3 style="font-size:24px">איך קוראים לך?</h3><p class="note">השם יופיע אצל החברים כשתתקשר או תשלח הודעה.</p><form class="namebox" id="nf"><input id="nm" maxlength="20" placeholder="השם שלך" autocomplete="off"><button class="pill">יאללה</button></form></div>`);$('#nf').onsubmit=e=>{e.preventDefault();const n=$('#nm').value.trim();if(!n)return;me=n;store.set('me',me);A.friends()};return}
+  view(backBar('המספר שלי')+`<div class="body"><p class="note" id="netst"></p><div style="background:linear-gradient(135deg,#36d1dc,#5b86e5);color:#fff;border-radius:20px;padding:16px;text-align:center"><div>${esc(me)}, המספר שלך:</div><div style="font-size:42px;font-weight:700;letter-spacing:4px;direction:ltr">${myNum}</div><div class="btnrow" style="margin-top:8px"><button class="pill" id="inv" style="background:#fff;color:#0a84ff">הזמן חברים</button><button class="pill" id="addc" style="background:#ffffff33">+ הוסף איש קשר</button></div></div>
+  <p class="note" style="margin-top:16px">איך זה עובד: שלח לחבר את הקישור. הוא יקבל טלפון עם מספר משלו. הוסיפו אחד את השני כאנשי קשר, ואז אפשר להתקשר, לעשות פייסטיים ולשלוח הודעות והקלטות. כדי שתצלצל שיחה, האתר צריך להיות פתוח אצל שניכם. הודעות שנשלחו כשהחבר לא מחובר יגיעו אליו כששניכם מחוברים.</p>
+  <button class="pill gray" id="rn" style="margin-top:8px">שנה שם</button></div>`);
+  updNet();$('#inv').onclick=()=>open('share');$('#addc').onclick=()=>addContactView(A.friends);$('#rn').onclick=()=>{me='';store.set('me','');A.friends()}};
+ A.share=()=>{const url=inviteURL();
+  view(backBar('שיתוף')+`<div class="share"><div style="font-size:64px">📲</div><h3 style="font-size:24px;margin:8px 0">הזמן חברים</h3><p class="note">מי שיפתח את הקישור יקבל טלפון משלו, והמספר שלך (<b style="direction:ltr;display:inline-block">${myNum}</b>) יישמר אצלו אוטומטית באנשי הקשר.</p><div class="url" id="u"></div><div class="btnrow"><button class="pill" id="cp">העתק קישור</button><a class="pill gray" id="wa" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">שלח בוואטסאפ</a><button class="pill gray" id="ns">שתף...</button></div></div>`);
+  $('#u').textContent=url;$('#wa').href='https://wa.me/?text='+encodeURIComponent('יש לי אייפון בדפדפן 😎 תתקשר אליי! המספר שלי '+myNum+'\n'+url);
+  $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(url);toast('הקישור הועתק ✓')}catch{toast('סמן את הקישור והעתק ידנית')}};
+  $('#ns').onclick=async()=>{try{await navigator.share({title:'אייפון בדפדפן',text:'תתקשר אליי! המספר שלי '+myNum,url})}catch{}}};
+ const q=new URLSearchParams(location.search).get('call');
+ if(q&&/^\d{6}$/.test(q)&&q!==myNum&&!pByNum(q)){people.push({n:'החבר שהזמין אותי',num:q});savePeople();setTimeout(()=>{notify({n:'נוסף איש קשר!',c:'#34c759'},'גע כאן כדי לשנות את השם שלו או להתקשר');$('#notif').onclick=()=>{$('#notif').classList.remove('show');addContactView(A.phone,q)}},1200)}
+ setTimeout(()=>{if(!me&&!cur)open('friends')},1500);
+}else{
+ A.share=()=>{let url=location.href;try{if(window.top!==window&&document.referrer)url=document.referrer}catch{}
+  view(backBar('שיתוף')+`<div class="share"><div style="font-size:64px">📲</div><h3 style="font-size:24px;margin:8px 0">שלח את הטלפון לחברים</h3><p class="note" style="text-align:start">1. למעלה בדף לחץ על <b>Share</b>.<br>2. בחר שכל מי שיש לו את הקישור יוכל לפתוח.<br>3. העתק את הקישור ושלח לחברים בוואטסאפ.<br><br>הקישור נפתח בכרום, בספארי ובדפדפן של סמסונג. כשהחברים פותחים אותו, אתם מדברים באפליקציית <b>חברים</b>.</p><button class="pill" data-open="friends" style="margin-top:12px">פתח את חברים</button></div>`)};
+}
+}
+</script>
+</body>
+</html>
