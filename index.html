@@ -341,25 +341,48 @@ const startVideo=c=>{
  $('#ve').onclick=()=>{beep(300,.25);goHome();toast('שיחת הווידאו הסתיימה')};
 };
 
-/* MESSAGES */
+/* MESSAGES (one-to-one and groups) */
+let groups=store.get('groups',{});const saveGroups=()=>store.set('groups',groups);
+const isG=k=>String(k).startsWith('g:');const gOf=k=>groups[String(k).slice(2)];
 const lastOf=n=>{const t=chats[n]||[];return t[t.length-1]};
+const preview=l=>l?esc(l.audio?'🎤 הודעה קולית':l.img?'📷 תמונה':l.t||''):'התחל שיחה';
+const memberName=(g,n)=>n===myNum?'אני':pByNum(n)?nameOf(n):(g&&g.names&&g.names[n])||n;
+const gAvatar=g=>`<span class="av" style="background:linear-gradient(135deg,#36d1dc,#5b86e5);font-size:20px">👥</span>`;
 A.msg=()=>{
  unread=0;setBadge();
- const list=people.slice().sort((a,b)=>((lastOf(b.num)||{}).at||0)-((lastOf(a.num)||{}).at||0));
- const v=view(backBar('הודעות','<button class="back" id="madd" aria-label="הוסף איש קשר" style="font-size:26px">+</button>')+`<div class="body">${WEB?'':noWeb()}${list.length?`<div class="list">${list.map(c=>{const l=lastOf(c.num);return`<button data-th="${esc(c.num)}">${avatar(c.n,c.num)}<span>${esc(c.n)}<small>${l?esc(l.audio?'🎤 הודעה קולית':l.img?'📷 תמונה':l.t||''):'התחל שיחה'}</small></span></button>`}).join('')}</div>`:`<p class="empty">אין עדיין אנשי קשר.<br>לחץ על <b>+</b> כדי להוסיף חבר.</p>`}</div>`);
+ const items=[...Object.values(groups).map(g=>({k:'g:'+g.id,n:g.n,g})),...people.map(c=>({k:c.num,n:c.n,c}))].sort((a,b)=>((lastOf(b.k)||{}).at||0)-((lastOf(a.k)||{}).at||0));
+ const v=view(backBar('הודעות','<span><button class="back" id="gadd" aria-label="קבוצה חדשה" style="font-size:20px">👥+</button><button class="back" id="madd" aria-label="הוסף איש קשר" style="font-size:26px">+</button></span>')+`<div class="body">${WEB?'':noWeb()}<button class="pill" id="gadd2" style="width:100%;margin:4px 0 10px;background:linear-gradient(135deg,#36d1dc,#5b86e5)">👥 קבוצה חדשה</button>${items.length?`<div class="list">${items.map(it=>`<button data-th="${esc(it.k)}">${it.g?gAvatar(it.g):avatar(it.n,it.k)}<span>${esc(it.n)}${it.g?` <small style="display:inline;color:#8a8a8e">· ${it.g.members.length} משתתפים</small>`:''}<small>${preview(lastOf(it.k))}</small></span></button>`).join('')}</div>`:`<p class="empty">אין עדיין אנשי קשר.<br>לחץ על <b>+</b> כדי להוסיף חבר.</p>`}</div>`);
  $('#madd').onclick=()=>addContactView(A.msg);
+ $('#gadd').onclick=$('#gadd2').onclick=()=>groupEditView(null);
  v.addEventListener('click',e=>{const b=e.target.closest('[data-th]');if(b)openThread(b.dataset.th)});
 };
-const bubble=(m,who)=>`<div class="msg ${m.me?'me':''}">${who?`<span class="who">${esc(who)}</span>`:''}${m.img?`<img src="${esc(m.img)}" alt="תמונה">`:m.audio?`<audio controls preload="metadata" src="${esc(m.audio)}" style="max-width:220px;height:40px"></audio>`:esc(m.t||'')}${m.me&&m.st?`<small style="display:block;font-size:10px;opacity:.75;text-align:end">${m.st==='ok'?'✓✓ נמסר':'⏳ ממתין שהחבר יתחבר'}</small>`:''}</div>`;
+/* create a group, or add people to one */
+const groupEditView=g=>{
+ const pick=people.filter(c=>!g||!g.members.includes(c.num));
+ view(`<div class="bar"><button class="back" id="gb">‹ ביטול</button><h2>${g?'הוסף לקבוצה':'קבוצה חדשה'}</h2><span></span></div><div class="body"><form id="gf">${g?'':`<input id="gn" maxlength="30" placeholder="שם הקבוצה" value="משפחת שכטלור" autocomplete="off" style="width:100%;border:1px solid #ccc;border-radius:12px;padding:10px;margin:6px 0 12px">`}<p class="note">בחר חברים:</p>${pick.length?`<div class="list">${pick.map(c=>`<label style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #0001;min-height:56px;cursor:pointer"><input type="checkbox" value="${esc(c.num)}" style="width:22px;height:22px">${avatar(c.n,c.num)}<span style="flex:1">${esc(c.n)}</span></label>`).join('')}</div>`:'<p class="empty">אין אנשי קשר להוסיף. הוסף חברים קודם באפליקציית טלפון.</p>'}<button class="pill" style="width:100%;margin-top:14px">${g?'הוסף':'צור קבוצה'}</button></form></div>`);
+ $('#gb').onclick=()=>g?groupInfoView(g):A.msg();
+ $('#gf').onsubmit=e=>{e.preventDefault();const sel=[...document.querySelectorAll('#gf input[type=checkbox]:checked')].map(i=>i.value);if(!sel.length)return toast('בחר לפחות חבר אחד');
+  if(g){g.members=[...new Set([...g.members,...sel])];saveGroups();sendChat('g:'+g.id,{t:'➕ '+(me||'אני')+' הוסיף/ה את '+sel.map(n=>nameOf(n)).join(', ')});openThread('g:'+g.id);return}
+  const n=$('#gn').value.trim();if(!n)return toast('כתוב שם לקבוצה');if(sel.length>15)return toast('עד 15 חברים בקבוצה');
+  const id=Math.random().toString(36).slice(2,12);groups[id]={id,n,members:[myNum,...sel],names:{}};saveGroups();
+  sendChat('g:'+id,{t:'👋 '+(me||'אני')+' יצר/ה את הקבוצה "'+n+'"'});openThread('g:'+id)}};
+const groupInfoView=g=>{
+ const v=view(`<div class="bar"><button class="back" id="gi">‹ צ׳אט</button><h2>${esc(g.n)}</h2><span></span></div><div class="body"><div style="text-align:center;margin:10px 0 16px"><span class="av" style="background:linear-gradient(135deg,#36d1dc,#5b86e5);width:80px;height:80px;font-size:40px;margin:auto">👥</span><h3 style="margin:8px 0 0">${esc(g.n)}</h3><p class="note">${g.members.length} משתתפים</p></div><div class="list">${g.members.map(n=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #0001">${avatar(memberName(g,n),n)}<span style="flex:1">${esc(memberName(g,n))}<small style="display:block;color:#8a8a8e;direction:ltr;text-align:end">${esc(n)}</small></span>${n!==myNum&&!pByNum(n)?`<button class="pill gray" data-addc="${esc(n)}" style="min-height:36px;padding:6px 12px">+ שמור</button>`:''}</div>`).join('')}</div><div class="btnrow" style="margin-top:16px"><button class="pill" id="gplus">➕ הוסף חברים</button><button class="pill gray" id="gleave" style="color:#ff3b30">צא מהקבוצה</button></div></div>`);
+ $('#gi').onclick=()=>openThread('g:'+g.id);$('#gplus').onclick=()=>groupEditView(g);
+ v.querySelectorAll('[data-addc]').forEach(b=>b.onclick=()=>addContactView(()=>groupInfoView(g),b.dataset.addc));
+ $('#gleave').onclick=()=>{sendChat('g:'+g.id,{t:'🚪 '+(me||'אני')+' יצא/ה מהקבוצה',leave:1});setTimeout(()=>{delete groups[g.id];delete chats['g:'+g.id];saveGroups();saveChats();toast('יצאת מהקבוצה');A.msg()},1500)}};
+const bubble=(m,who,g)=>{let st='';if(m.me&&m.st){if(g){const n=g.members.length-1,a=(m.acks||[]).length;st=a>=n?'✓✓ נמסר לכולם':a?`✓ נמסר ל-${a} מתוך ${n}`:'⏳ ממתין'}else st=m.st==='ok'?'✓✓ נמסר':'⏳ ממתין שהחבר יתחבר'}
+ return`<div class="msg ${m.me?'me':''}">${who?`<span class="who">${esc(who)}</span>`:''}${m.img?`<img src="${esc(m.img)}" alt="תמונה">`:m.audio?`<audio controls preload="metadata" src="${esc(m.audio)}" style="max-width:220px;height:40px"></audio>`:esc(m.t||'')}${st?`<small style="display:block;font-size:10px;opacity:.75;text-align:end">${st}</small>`:''}</div>`};
 let openNum=null;
 const openThread=num=>{
+ const g=isG(num)?gOf(num):null;if(isG(num)&&!g)return A.msg();
  cur='thread';openNum=num;
- const v=view(`<div class="bar"><button class="back" data-open="msg">‹ הודעות</button><h2>${esc(nameOf(num))}</h2><span><button class="back" id="tc" aria-label="שיחה">📞</button><button class="back" id="tv" aria-label="וידאו">📹</button></span></div><div class="body" id="tb" style="padding:0"><div class="bubble-wrap" id="bw"></div></div><form class="compose" id="cf"><button type="button" class="send" id="mic" style="background:#ff3b30" aria-label="הקלט הודעה קולית">🎤</button><button type="button" class="send" id="ph" style="background:#e9e9ee;color:#000" aria-label="שלח תמונה">📷</button><input id="ti" placeholder="הודעה" autocomplete="off" maxlength="1000"><button class="send" aria-label="שלח">↑</button></form>`);
+ const v=view(`<div class="bar"><button class="back" data-open="msg">‹ הודעות</button>${g?`<button id="gtitle" style="text-align:center;min-height:44px"><b style="font-size:18px">${esc(g.n)}</b><small style="display:block;color:#8a8a8e;font-size:12px">${g.members.length} משתתפים · פרטים</small></button>`:`<h2>${esc(nameOf(num))}</h2>`}<span>${g?'':'<button class="back" id="tc" aria-label="שיחה">📞</button><button class="back" id="tv" aria-label="וידאו">📹</button>'}</span></div><div class="body" id="tb" style="padding:0"><div class="bubble-wrap" id="bw"></div></div><form class="compose" id="cf"><button type="button" class="send" id="mic" style="background:#ff3b30" aria-label="הקלט הודעה קולית">🎤</button><button type="button" class="send" id="ph" style="background:#e9e9ee;color:#000" aria-label="שלח תמונה">📷</button><input id="ti" placeholder="${g?'הודעה לקבוצה':'הודעה'}" autocomplete="off" maxlength="1000"><button class="send" aria-label="שלח">↑</button></form>`);
  cleanup.push(()=>{openNum=null;stopRec(true)});
- const draw=()=>{const t=chats[num]||[];$('#bw').innerHTML=t.length?t.map(m=>bubble(m)).join(''):'<p class="empty">אין הודעות עדיין. כתוב משהו או הקלט הודעה קולית 🎤</p>';const b=$('#tb');b.scrollTop=b.scrollHeight};
+ const draw=()=>{const t=chats[num]||[];$('#bw').innerHTML=t.length?t.map(m=>bubble(m,g&&!m.me?memberName(g,m.from):'',g)).join(''):'<p class="empty">אין הודעות עדיין. כתוב משהו או הקלט הודעה קולית 🎤</p>';const b=$('#tb');b.scrollTop=b.scrollHeight};
  threadRedraw=draw;draw();
- $('#tc').onclick=()=>WEB?realCall(num,false):open('friends');
- $('#tv').onclick=()=>WEB?realCall(num,true):open('friends');
+ if(g)$('#gtitle').onclick=()=>groupInfoView(g);
+ else{$('#tc').onclick=()=>WEB?realCall(num,false):open('friends');$('#tv').onclick=()=>WEB?realCall(num,true):open('friends')}
  $('#cf').onsubmit=e=>{e.preventDefault();const i=$('#ti');const t=i.value.trim();if(!t)return;i.value='';sendChat(num,{t});beep(700,.06)};
  $('#ph').onclick=()=>{if(!photos.length){toast('אין תמונות. צלם קודם במצלמה!');return}const img=new Image();img.onload=()=>{const cv=document.createElement('canvas'),sc=Math.min(1,480/Math.max(img.width,img.height));cv.width=img.width*sc;cv.height=img.height*sc;cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);sendChat(num,{img:cv.toDataURL('image/jpeg',.7)})};img.src=photos[0]};
  $('#mic').onclick=()=>rec?stopRec(false):startRec(num);
@@ -744,7 +767,8 @@ const initKeys=async()=>{let kp=store.get('kp',null);
 const keysReady=initKeys().catch(()=>{});
 const pin=(num,pubStr)=>{if(pins[num])return pins[num]===pubStr;pins[num]=pubStr;store.set('pins',pins);return true};
 const unpin=num=>{delete pins[num];delete shared[num];store.set('pins',pins)};
-const fetchKey=num=>pins[num]?Promise.resolve():new Promise((ok,no)=>{if(!mq||!mqReady)return no();(keyWait[num]=keyWait[num]||[]).push(ok);mq.subscribe(KEYT(num),{qos:1});setTimeout(()=>no(),7000)});
+const fetchKey=num=>pins[num]?Promise.resolve():new Promise((ok,no)=>{if(!mq||!mqReady)return no();(keyWait[num]=keyWait[num]||[]).push(ok);mq.subscribe(KEYT(num),{qos:1});mq.publish(TOPIC(num),JSON.stringify({from:myNum,kx:myPubStr}),{qos:1});setTimeout(()=>no(),8000)});
+const gotKey=(num,j)=>{if(!validPub(j))return false;const ok=pin(num,JSON.stringify({kty:j.kty,crv:j.crv,x:j.x,y:j.y}));if(ok){(keyWait[num]||[]).forEach(f=>f());delete keyWait[num]}return ok};
 const sharedKey=async num=>{await keysReady;if(!pins[num])await fetchKey(num);if(!shared[num]){const pub=await crypto.subtle.importKey('jwk',JSON.parse(pins[num]),ECDH,false,[]);shared[num]=await crypto.subtle.deriveKey({name:'ECDH',public:pub},myPriv,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}return shared[num]};
 const seal=async(num,m)=>{const k=await sharedKey(num),iv=crypto.getRandomValues(new Uint8Array(12));const c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(myNum+'>'+num)},k,enc.encode(JSON.stringify(m))));return JSON.stringify({from:myNum,k:myPubStr,iv:u8b64(iv),c:u8b64(c)})};
 const open2=async env=>{const from=env.from;if(typeof env.k!=='string'||typeof env.iv!=='string'||typeof env.c!=='string')return null;let j;try{j=JSON.parse(env.k)}catch{return null}if(!validPub(j))return null;
@@ -757,8 +781,9 @@ const startMq=async()=>{try{if(!window.mqtt)await loadScript(['https://unpkg.com
   mq.on('connect',async()=>{await keysReady;mq.publish(KEYT(myNum),myPubStr,{qos:1,retain:true});mq.subscribe(TOPIC(myNum),{qos:1},()=>{mqReady=true;updNet();flushAll()})});
   mq.on('close',()=>{mqReady=false;updNet()});
   mq.on('message',async(t,buf)=>{
-   if(t.startsWith('zst-iphone-sim/v2/key/')){const num=t.slice(22);if(!/^\d{6}$/.test(num)||num===myNum)return;try{const j=JSON.parse(buf.toString());if(validPub(j)){pin(num,JSON.stringify({kty:j.kty,crv:j.crv,x:j.x,y:j.y}));(keyWait[num]||[]).forEach(f=>f());delete keyWait[num];mq.unsubscribe(KEYT(num))}}catch{}return}
+   if(t.startsWith('zst-iphone-sim/v2/key/')){const num=t.slice(22);if(!/^\d{6}$/.test(num)||num===myNum)return;try{const j=JSON.parse(buf.toString());if(gotKey(num,j))mq.unsubscribe(KEYT(num))}catch{}return}
    let env;try{env=JSON.parse(buf.toString())}catch{return}if(!env||typeof env.from!=='string'||!/^\d{6}$/.test(env.from)||env.from===myNum)return;
+   if(typeof env.kx==='string'){let j;try{j=JSON.parse(env.kx)}catch{return}if(gotKey(env.from,j)&&!env.reply){await keysReady;mq.publish(TOPIC(env.from),JSON.stringify({from:myNum,kx:myPubStr,reply:1}),{qos:1});setTimeout(flushAll,500)}return}
    let m;try{m=await open2(env)}catch{return}if(m&&typeof m==='object')onData(env.from,m)})};
  go()};
 const sendNet=async(num,m,qos=1)=>{if(!mq||!mqReady)throw 0;const body=await seal(num,m);await new Promise((ok,no)=>mq.publish(TOPIC(num),body,{qos},e=>e?no(e):ok()))};
@@ -772,6 +797,8 @@ const onData=(num,m)=>{if(!m||typeof m!=='object')return;
  if(m.type==='msg'){knowSender(num,m.name);const t=chats[num]=chats[num]||[];if(typeof m.id==='string'&&!t.some(x=>x.id===m.id)){const x={id:m.id.slice(0,20),at:+m.at||Date.now()};if(typeof m.t==='string')x.t=m.t.slice(0,1000);if(typeof m.img==='string'&&m.img.startsWith('data:image/'))x.img=m.img;if(typeof m.audio==='string'&&m.audio.startsWith('data:audio/'))x.audio=m.audio;t.push(x);chats[num]=t.slice(-150);saveChats();
    if(cur==='thread'&&openNum===num){threadRedraw();beep(1000,.08)}else{unread++;setBadge();const c={n:nameOf(num),c:colorOf(num)};notify(c,x.audio?'🎤 הודעה קולית':x.img?'📷 תמונה':x.t);$('#notif').onclick=()=>{$('#notif').classList.remove('show');openThread(num)}}}
   sendCtl(num,{type:'ack',id:m.id});return}
+ if(m.type==='gmsg'){onGroupMsg(num,m);return}
+ if(m.type==='gack'){const k='g:'+String(m.gid);const x=(chats[k]||[]).find(x=>x.id===m.id&&x.me);if(x){x.acks=x.acks||[];if(!x.acks.includes(num)){x.acks.push(num);const g=gOf(k);if(g&&x.acks.length>=g.members.length-1)x.st='ok';saveChats();if(openNum===k)threadRedraw()}}return}
  if(m.type==='ack'){const x=(chats[num]||[]).find(x=>x.id===m.id&&x.me);if(x&&x.st!=='ok'){x.st='ok';saveChats();if(openNum===num)threadRedraw()}return}
  if(!rc||rc.num!==num)return;
  if(m.type==='hb'){rc.hb=Date.now();return}
@@ -782,8 +809,16 @@ const onData=(num,m)=>{if(!m||typeof m!=='object')return;
  if(m.type==='bye')endReal(true,nameOf(num)+' ניתק/ה');
  if(m.type==='decline')endReal(true,nameOf(num)+' לא יכול/ה לענות');
  if(m.type==='emo'&&typeof m.e==='string')floatEmo(m.e.slice(0,4))};
-const sendChat=(num,m)=>{m.id=Math.random().toString(36).slice(2,12);m.at=Date.now();m.me=1;m.st=WEB?'wait':'';const t=chats[num]=chats[num]||[];t.push(m);chats[num]=t.slice(-150);saveChats();threadRedraw();if(WEB)flush(num);else toast('נשמר בטלפון. לחברים שולחים דרך אפליקציית חברים')};
-const flush=num=>{const pend=(chats[num]||[]).filter(x=>x.me&&x.st==='wait');if(!pend.length||!mqReady)return;pend.forEach(x=>sendNet(num,{type:'msg',id:x.id,at:x.at,t:x.t,img:x.img,audio:x.audio,name:me||''}).catch(()=>{}))};
+const onGroupMsg=(num,m)=>{const gid=String(m.gid||'');if(!/^[a-z0-9]{4,20}$/.test(gid)||typeof m.id!=='string')return;const gm=Array.isArray(m.gm)?m.gm.filter(x=>typeof x==='string'&&/^\d{6}$/.test(x)).slice(0,16):[];if(!gm.includes(num)||!gm.includes(myNum))return;
+ let g=groups[gid];const gn=typeof m.gn==='string'?m.gn.slice(0,30):'קבוצה';if(!g){g=groups[gid]={id:gid,n:gn,members:gm,names:{}}}else{g.members=[...new Set([...g.members,...gm])];if(m.leave)g.members=g.members.filter(x=>x!==num)}
+ if(typeof m.name==='string'&&m.name.trim())g.names[num]=m.name.trim().slice(0,20);saveGroups();
+ const k='g:'+gid,t=chats[k]=chats[k]||[];if(!t.some(x=>x.id===m.id)){const x={id:m.id.slice(0,20),at:+m.at||Date.now(),from:num};if(typeof m.t==='string')x.t=m.t.slice(0,1000);if(typeof m.img==='string'&&m.img.startsWith('data:image/'))x.img=m.img;if(typeof m.audio==='string'&&m.audio.startsWith('data:audio/'))x.audio=m.audio;t.push(x);chats[k]=t.slice(-200);saveChats();
+  if(cur==='thread'&&openNum===k){threadRedraw();beep(1000,.08)}else{unread++;setBadge();notify({n:g.n+' · '+memberName(g,num),c:'#5b86e5'},x.audio?'🎤 הודעה קולית':x.img?'📷 תמונה':x.t);$('#notif').onclick=()=>{$('#notif').classList.remove('show');openThread(k)}}}
+ sendCtl(num,{type:'gack',gid,id:m.id})};
+const sendChat=(num,m)=>{m.id=Math.random().toString(36).slice(2,12);m.at=Date.now();m.me=1;m.st=WEB?'wait':'';if(isG(num))m.acks=[];const t=chats[num]=chats[num]||[];t.push(m);chats[num]=t.slice(-150);saveChats();threadRedraw();if(WEB)flush(num);else toast('נשמר בטלפון. לחברים שולחים דרך אפליקציית חברים')};
+const flush=num=>{const pend=(chats[num]||[]).filter(x=>x.me&&x.st==='wait');if(!pend.length||!mqReady)return;
+ if(isG(num)){const g=gOf(num);if(!g)return;pend.forEach(x=>g.members.filter(n=>n!==myNum&&!(x.acks||[]).includes(n)).forEach(n=>sendNet(n,{type:'gmsg',gid:g.id,gn:g.n,gm:g.members,leave:x.leave?1:0,id:x.id,at:x.at,t:x.t,img:x.img,audio:x.audio,name:me||''}).catch(()=>{})));return}
+pend.forEach(x=>sendNet(num,{type:'msg',id:x.id,at:x.at,t:x.t,img:x.img,audio:x.audio,name:me||''}).catch(()=>{}))};
 const flushAll=()=>Object.keys(chats).forEach(flush);
 const media=async video=>{try{return await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:video?{facingMode:'user',width:{ideal:640}}:false})}catch(e){if(video){try{const a=await navigator.mediaDevices.getUserMedia({audio:true});toast('אין מצלמה, ממשיך בקול');return a}catch{}}toast('צריך לאשר מיקרופון ומצלמה בדפדפן');return null}};
 const realCall=async(num,video)=>{unlockAudio();if(!peer||!peerReady){toast('עדיין מתחבר לרשת, נסה שוב עוד רגע');return}if(num===myNum)return toast('זה המספר שלך 🙂');
